@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Sanova" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sanova_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="sanova_background">#F5F7F8</color>
+    <color name="sanova_primary">#007F79</color>
+</resources>
