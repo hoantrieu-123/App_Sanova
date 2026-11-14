@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -8,9 +9,18 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-// Không hardcode IP cá nhân: URL lấy từ gradle property theo môi trường.
-val debugApiBaseUrl = (findProperty("sanovaApiBaseUrl") as String?) ?: "http://10.0.2.2:8080/"
-val releaseApiBaseUrl = (findProperty("sanovaReleaseApiBaseUrl") as String?) ?: "https://sanova.invalid/"
+// Không hardcode IP cá nhân: URL lấy theo môi trường. Thứ tự ưu tiên: -P trên dòng lệnh
+// > local.properties (riêng từng máy, không commit; Android Studio cũng đọc) > gradle.properties.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.reader(Charsets.UTF_8)?.use { load(it) }
+}
+fun apiBaseUrl(name: String, default: String): String {
+    val raw = gradle.startParameter.projectProperties[name] ?: localProperties.getProperty(name) ?: findProperty(name) as String? ?: default
+    return raw.trim().let { if (it.endsWith("/")) it else "$it/" } // Retrofit yêu cầu baseUrl kết thúc bằng "/"
+}
+val debugApiBaseUrl = apiBaseUrl("sanovaApiBaseUrl", "http://10.0.2.2:8080/")
+val releaseApiBaseUrl = apiBaseUrl("sanovaReleaseApiBaseUrl", "https://sanova.invalid/")
+require(releaseApiBaseUrl.startsWith("https://")) { "sanovaReleaseApiBaseUrl must use https:// (got $releaseApiBaseUrl)" }
 
 android {
     namespace = "com.sanova.wms"

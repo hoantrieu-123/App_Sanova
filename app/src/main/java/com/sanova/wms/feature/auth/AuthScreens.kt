@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.sanova.wms.BuildConfig
 import com.sanova.wms.R
 import com.sanova.wms.core.data.db.AccountWarehouseEntity
 import com.sanova.wms.core.data.session.LoginOutcome
@@ -90,6 +91,7 @@ class AuthViewModel @Inject constructor(val session: SessionManager) : ViewModel
             when (val r = session.login(username, password)) {
                 LoginOutcome.Success -> Unit
                 LoginOutcome.Offline -> errorCode = "OFFLINE_FIRST_LOGIN"
+                LoginOutcome.ServerUnreachable -> errorCode = "SERVER_UNREACHABLE"
                 is LoginOutcome.Failed -> { errorCode = r.code; serverMessage = r.message }
             }
             loading = false
@@ -117,7 +119,11 @@ fun LoginScreen(lastUsername: String?, vm: AuthViewModel = hiltViewModel()) {
         Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Text(stringResource(R.string.login_title), style = MaterialTheme.typography.titleLarge)
             vm.errorCode?.let { code ->
-                val message = if (code == "OFFLINE_FIRST_LOGIN") stringResource(R.string.login_offline_first) else errorText(code, fallback = vm.serverMessage)
+                val message = when (code) {
+                    "OFFLINE_FIRST_LOGIN" -> stringResource(R.string.login_offline_first)
+                    "SERVER_UNREACHABLE" -> stringResource(R.string.login_server_unreachable)
+                    else -> errorText(code, fallback = vm.serverMessage)
+                }
                 Banner(BannerKind.ERROR, message)
             }
             TextInput(
@@ -156,6 +162,14 @@ fun LoginScreen(lastUsername: String?, vm: AuthViewModel = hiltViewModel()) {
             ) {
                 if (vm.loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                 else Text(stringResource(R.string.login_submit))
+            }
+            // Chỉ bản debug: hiện địa chỉ máy chủ để phát hiện ngay khi build nhầm URL (ví dụ 10.0.2.2 trên điện thoại thật).
+            if (BuildConfig.DEBUG) {
+                Text(
+                    stringResource(R.string.login_server_debug, BuildConfig.API_BASE_URL),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

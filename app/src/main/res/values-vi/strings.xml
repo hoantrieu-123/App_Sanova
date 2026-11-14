@@ -288,6 +288,8 @@
     <string name="login_password">Mật khẩu</string>
     <string name="login_required_password">Nhập mật khẩu.</string>
     <string name="login_required_username">Nhập tên đăng nhập.</string>
+    <string name="login_server_debug">Máy chủ: %1$s</string>
+    <string name="login_server_unreachable">Không kết nối được máy chủ. Kiểm tra Wi-Fi và địa chỉ máy chủ rồi thử lại.</string>
     <string name="login_show_password">Hiện mật khẩu</string>
     <string name="login_submit">Đăng nhập</string>
     <string name="login_tagline">Kho kệ — nhập, xuất, điều chuyển, hoàn hàng</string>

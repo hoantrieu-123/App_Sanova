@@ -283,6 +283,8 @@ location_slots|%1$s · còn %2$s/%3$s chỗ|%1$s · %2$s/%3$s free
 location_total_pcs|Tổng PCS|Total PCS
 login_hide_password|Ẩn mật khẩu|Hide password
 login_offline_first|Lần đăng nhập đầu tiên cần có mạng.|The first sign-in requires a connection.
+login_server_unreachable|Không kết nối được máy chủ. Kiểm tra Wi-Fi và địa chỉ máy chủ rồi thử lại.|Can't reach the server. Check Wi-Fi and the server address, then try again.
+login_server_debug|Máy chủ: %1$s|Server: %1$s
 login_password|Mật khẩu|Password
 login_required_password|Nhập mật khẩu.|Enter your password.
 login_required_username|Nhập tên đăng nhập.|Enter your username.

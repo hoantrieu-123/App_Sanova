@@ -25,7 +25,7 @@ import com.sanova.wms.core.domain.BusinessStatus
 import com.sanova.wms.core.domain.Projection
 import com.sanova.wms.core.domain.ProjectionEngine
 import com.sanova.wms.core.domain.TransportState
-import java.time.Instant
+import com.sanova.wms.core.domain.ServerTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,7 +42,7 @@ sealed interface PullResult {
     data class Failed(val code: String) : PullResult
 }
 
-fun parseInstant(value: String?): Long? = value?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+fun parseInstant(value: String?): Long? = ServerTime.parseOrNull(value)?.toEpochMilli()
 
 /**
  * Cache đã xác nhận + kéo thay đổi theo cursor. Mỗi trang được áp dụng trong một transaction Room:

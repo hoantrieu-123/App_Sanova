@@ -19,7 +19,7 @@ import com.sanova.wms.core.data.net.apiCall
 import com.sanova.wms.core.domain.ErrorCodes
 import com.sanova.wms.core.domain.Role
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Instant
+import com.sanova.wms.core.domain.ServerTime
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
@@ -51,7 +51,10 @@ sealed interface SessionState {
 sealed interface LoginOutcome {
     data object Success : LoginOutcome
     data class Failed(val code: String, val message: String?) : LoginOutcome
+    /** Máy không có mạng. */
     data object Offline : LoginOutcome
+    /** Có mạng nhưng không tới được máy chủ (sai địa chỉ, máy chủ tắt, tường lửa) hoặc máy chủ không phản hồi. */
+    data object ServerUnreachable : LoginOutcome
 }
 
 sealed interface UnlockOutcome {
@@ -152,7 +155,13 @@ class SessionManager @Inject constructor(
         return when (val r = apiCall { api.get().login(req) }) {
             is ApiResult.Ok -> { applySession(r.value); LoginOutcome.Success }
             is ApiResult.Http -> LoginOutcome.Failed(r.problem?.code ?: "HTTP_${r.status}", r.problem?.message)
-            is ApiResult.NotSent, is ApiResult.MaybeSent -> LoginOutcome.Offline
+            is ApiResult.NotSent -> when {
+                r.reason == "TLS_FAILED" -> LoginOutcome.Failed("TLS_FAILED", null)
+                !connectivity.current() -> LoginOutcome.Offline
+                else -> LoginOutcome.ServerUnreachable
+            }
+            // Đăng nhập lặp lại không gây hại (chỉ tạo thêm phiên), nên timeout cũng báo là không tới được máy chủ.
+            is ApiResult.MaybeSent -> if (connectivity.current()) LoginOutcome.ServerUnreachable else LoginOutcome.Offline
         }
     }
 
@@ -160,7 +169,7 @@ class SessionManager @Inject constructor(
         val aid = s.user.id
         store.put("access:$aid", s.accessToken)
         store.put("refresh:$aid", s.refreshToken)
-        store.put("grant:$aid", Instant.parse(s.offlineGrantExpiresAt).toEpochMilli().toString())
+        store.put("grant:$aid", ServerTime.parse(s.offlineGrantExpiresAt).toEpochMilli().toString())
         store.putPlain(LAST_ACCOUNT, aid)
         store.putPlain(LAST_USERNAME, s.user.username)
         store.putPlain("logged_out:$aid", null)
@@ -241,7 +250,7 @@ class SessionManager @Inject constructor(
             is ApiResult.Ok -> {
                 store.put("access:$aid", r.value.accessToken)
                 store.put("refresh:$aid", r.value.refreshToken)
-                store.put("grant:$aid", Instant.parse(r.value.offlineGrantExpiresAt).toEpochMilli().toString())
+                store.put("grant:$aid", ServerTime.parse(r.value.offlineGrantExpiresAt).toEpochMilli().toString())
                 r.value.accessToken
             }
             is ApiResult.Http -> {

@@ -288,6 +288,8 @@
     <string name="login_password">Password</string>
     <string name="login_required_password">Enter your password.</string>
     <string name="login_required_username">Enter your username.</string>
+    <string name="login_server_debug">Server: %1$s</string>
+    <string name="login_server_unreachable">Can\'t reach the server. Check Wi-Fi and the server address, then try again.</string>
     <string name="login_show_password">Show password</string>
     <string name="login_submit">Sign in</string>
     <string name="login_tagline">Shelf stock — inbound, issue, transfer, returns</string>
