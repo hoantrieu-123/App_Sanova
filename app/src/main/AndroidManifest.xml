@@ -7,6 +7,8 @@
     <!-- Chỉ xin quyền camera khi người dùng mở màn quét. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Tự cập nhật: mở trình cài đặt cho APK mới tải từ GitHub Releases (core/update/AppUpdater.kt). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 

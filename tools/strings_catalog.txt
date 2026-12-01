@@ -719,3 +719,21 @@ unsaved_save_draft|Lưu nháp|Save draft
 unsaved_title|Thay đổi chưa lưu|Unsaved changes
 version_conflict_hint|Tải lại để xem bản mới nhất rồi thử lại.|Reload to see the latest version, then try again.
 warehouse_pick_title|Chọn kho|Choose warehouse
+account_version|Phiên bản|Version
+update_action|Cập nhật|Update
+update_available_message|Bản mới của app SANOVA đã sẵn sàng.|A new version of the SANOVA app is ready.
+update_available_title|Có bản cập nhật %1$s|Update available: %1$s
+update_check|Kiểm tra cập nhật|Check for updates
+update_check_failed|Không kiểm tra được, thử lại sau|Could not check, try again later
+update_checking|Đang kiểm tra…|Checking…
+update_downloading_progress|Đã tải %1$s|Downloaded %1$s
+update_downloading_title|Đang tải bản %1$s|Downloading version %1$s
+update_failed_message|Kiểm tra kết nối mạng rồi thử lại.|Check the network connection and try again.
+update_failed_title|Chưa tải được bản %1$s|Could not download version %1$s
+update_install|Cài đặt|Install
+update_permission_message|Bật “Cho phép từ nguồn này” cho SANOVA, quay lại rồi bấm Cài đặt.|Turn on “Allow from this source” for SANOVA, come back and tap Install.
+update_permission_title|Cần cho phép cài bản cập nhật|Allow installing the update
+update_ready_message|Bấm Cài đặt để cập nhật. Phiếu và dữ liệu trên máy vẫn được giữ.|Tap Install to update. Receipts and data on this device are kept.
+update_ready_title|Đã tải xong bản %1$s|Version %1$s downloaded
+update_retry|Thử lại|Try again
+update_up_to_date|Đang dùng bản mới nhất|You have the latest version

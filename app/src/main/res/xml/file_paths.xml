@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="labels" path="labels/" />
+    <!-- APK cập nhật vừa tải, chia sẻ cho trình cài đặt của Android. -->
+    <cache-path name="updates" path="updates/" />
 </paths>

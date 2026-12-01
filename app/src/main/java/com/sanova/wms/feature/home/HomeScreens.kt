@@ -49,8 +49,12 @@ import com.sanova.wms.core.data.session.SessionManager
 import com.sanova.wms.core.data.session.SessionState
 import com.sanova.wms.core.domain.BusinessStatus
 import com.sanova.wms.core.domain.ReceiptType
+import com.sanova.wms.core.update.AppUpdater
+import com.sanova.wms.core.update.UpdateCheck
+import com.sanova.wms.core.update.UpdateState
 import com.sanova.wms.feature.receipt.ReceiptCard
 import com.sanova.wms.feature.receipt.openReceipt
+import com.sanova.wms.feature.update.UpdateBanner
 import com.sanova.wms.ui.components.Banner
 import com.sanova.wms.ui.components.BannerKind
 import com.sanova.wms.ui.components.BottomBarSurface
@@ -94,6 +98,7 @@ class HomeViewModel @Inject constructor(
     private val notifications: NotificationRepository,
     db: SanovaDatabase,
     connectivity: Connectivity,
+    private val updater: AppUpdater,
 ) : ViewModel() {
     private val active = session.active
     private val aid = active?.account?.id ?: ""
@@ -119,6 +124,14 @@ class HomeViewModel @Inject constructor(
         lastNotificationPull = now
         viewModelScope.launch { notifications.refresh(wid) }
     }
+
+    /** Cập nhật app từ GitHub Releases (AppUpdater dùng chung toàn app: tải tiếp khi rời màn hình). */
+    val update = updater.state
+    val updateCheck = updater.checkStatus
+    val appVersion = updater.versionName
+    fun checkUpdate(force: Boolean = false) = updater.checkForUpdate(force)
+    fun startUpdate() = updater.downloadAndInstall()
+    fun installUpdate() = updater.install()
 
     fun newReceipt(type: ReceiptType, onCreated: (String) -> Unit) {
         viewModelScope.launch { onCreated(receiptRepo.createDraft(type)) }
@@ -158,7 +171,13 @@ fun HomeScreen(nav: NavController, active: SessionState.Active, vm: HomeViewMode
     val receipts by vm.receipts.collectAsState()
     val cursor by vm.cursor.collectAsState()
     val unread by vm.unread.collectAsState()
-    LaunchedEffect(online) { if (online) vm.refreshNotifications() }
+    val update by vm.update.collectAsState()
+    LaunchedEffect(online) {
+        if (online) {
+            vm.refreshNotifications()
+            vm.checkUpdate()
+        }
+    }
     val local = receipts.filter { it.source == "LOCAL" }
     ScreenScaffold(
         title = stringResource(R.string.home_title, active.warehouse.code),
@@ -173,6 +192,7 @@ fun HomeScreen(nav: NavController, active: SessionState.Active, vm: HomeViewMode
                 DataStamp(cursor?.lastSuccessAt)
             }
             if (!online) item { OfflineBanner(savedAt = cursor?.lastSuccessAt) }
+            if (update != UpdateState.None) item { UpdateBanner(update, vm::startUpdate, vm::installUpdate) }
             if (active.isTeamLeader) {
                 // M010
                 item { SectionTitle(stringResource(R.string.home_manage)) }
@@ -306,6 +326,8 @@ fun AccountScreen(nav: NavController, active: SessionState.Active, vm: HomeViewM
     var unsynced by rememberSaveable { mutableIntStateOf(0) }
     var pickWarehouse by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val update by vm.update.collectAsState()
+    val updateCheck by vm.updateCheck.collectAsState()
     ScreenScaffold(stringResource(R.string.nav_account), onBack = null) { padding ->
         PageColumn(padding, spacing = Spacing.lg) {
             item {
@@ -314,7 +336,18 @@ fun AccountScreen(nav: NavController, active: SessionState.Active, vm: HomeViewM
                     KeyValue(stringResource(R.string.account_code), active.account.employeeCode)
                     KeyValue(stringResource(R.string.account_role), stringResource(if (active.isTeamLeader) R.string.role_team_leader else R.string.role_employee))
                     KeyValue(stringResource(R.string.account_warehouse), active.warehouse.code)
+                    KeyValue(stringResource(R.string.account_version), vm.appVersion)
                 }
+            }
+            if (update != UpdateState.None) item { UpdateBanner(update, vm::startUpdate, vm::installUpdate) }
+            item {
+                val checkText = when (updateCheck) {
+                    UpdateCheck.CHECKING -> stringResource(R.string.update_checking)
+                    UpdateCheck.UP_TO_DATE -> stringResource(R.string.update_up_to_date)
+                    UpdateCheck.ERROR -> stringResource(R.string.update_check_failed)
+                    UpdateCheck.AVAILABLE, UpdateCheck.IDLE -> null
+                }
+                NavRow(stringResource(R.string.update_check), checkText, SanovaIcons.Refresh, onClick = { vm.checkUpdate(force = true) })
             }
             item {
                 NavRow(stringResource(R.string.account_offline_unlock), stringResource(R.string.account_offline_unlock_hint), SanovaIcons.User,
