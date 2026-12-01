@@ -114,14 +114,19 @@ class ReceiptRepository @Inject constructor(
 
     suspend fun upsertGroup(g: InboundGroupEntity) = db.receipts().upsertGroup(g)
 
-    /** Sinh lại thay thế các dòng của đúng nhóm; dòng lẻ thêm tay của nhóm được giữ (loose=true trong ghi chú kỹ thuật). */
-    suspend fun generateGroup(localId: String, group: InboundGroupEntity, codes: List<BoxCode>, product: ProductEntity, location: LocationEntity) =
+    /**
+     * Sinh lại thay thế các dòng của đúng nhóm; dòng lẻ thêm tay của nhóm được giữ (loose=true trong ghi chú kỹ thuật).
+     * [placement] là vị trí của từng mã theo thứ tự: cùng một tầng, hoặc chia lần lượt các tầng khi chọn "Tất cả".
+     */
+    suspend fun generateGroup(localId: String, group: InboundGroupEntity, codes: List<BoxCode>, product: ProductEntity, placement: List<LocationEntity>) =
         db.withTransaction {
+            require(placement.size == codes.size) { "placement must match codes" }
             val existing = db.receipts().linesNow(localId)
             val keep = existing.filter { it.groupId != group.groupId }
             db.receipts().deleteGroupLines(localId, group.groupId)
             var no = (keep.maxOfOrNull { it.lineNo } ?: 0)
-            val lines = codes.map { code ->
+            val lines = codes.mapIndexed { i, code ->
+                val location = placement[i]
                 ReceiptLineEntity(
                     lineId = UUID.randomUUID().toString(), receiptLocalId = localId, groupId = group.groupId, lineNo = ++no,
                     productId = product.id, productCode = product.canonicalCode, boxId = UUID.randomUUID().toString(), boxCode = code.value,
@@ -199,8 +204,10 @@ class ReceiptRepository @Inject constructor(
 
     // ------------------------------------------------------------------ hoàn hàng
 
-    suspend fun addReturnLine(localId: String, line: ReceiptLineEntity) = db.withTransaction {
-        val no = (db.receipts().linesNow(localId).maxOfOrNull { it.lineNo } ?: 0) + 1
+    /** Ghi (thêm hoặc ghi đè theo lineId) dòng hoàn đang soạn trên form; giữ số thứ tự dòng cũ khi ghi đè. */
+    suspend fun saveReturnLine(localId: String, line: ReceiptLineEntity) = db.withTransaction {
+        val existing = db.receipts().linesNow(localId)
+        val no = existing.firstOrNull { it.lineId == line.lineId }?.lineNo ?: ((existing.maxOfOrNull { it.lineNo } ?: 0) + 1)
         db.receipts().upsertLines(listOf(line.copy(receiptLocalId = localId, lineNo = no)))
         refreshTotals(localId)
     }
@@ -218,7 +225,7 @@ class ReceiptRepository @Inject constructor(
         val type = ReceiptType.fromWire(r.type)
         if (lines.isEmpty()) issues += Issue("LINES_REQUIRED")
         if (lines.size > Limits.MAX_LINES_PER_RECEIPT) issues += Issue("TOO_MANY_LINES", params = mapOf("max" to "${Limits.MAX_LINES_PER_RECEIPT}"))
-        if (r.reason.isBlank()) issues += Issue("REASON_REQUIRED", "reason")
+        if (r.reason.isBlank() && type != ReceiptType.INBOUND) issues += Issue("REASON_REQUIRED", "reason")
         if (LocalDate.parse(r.businessDate) > today) issues += Issue("INVALID_BUSINESS_DATE", "businessDate")
         if ((type == ReceiptType.ISSUE || type == ReceiptType.RETURN) && r.departmentId == null) issues += Issue("DEPARTMENT_REQUIRED", "departmentId")
         if (type == ReceiptType.RETURN && !r.eligibilityConfirmed) issues += Issue("QUALITY_CONFIRMATION_REQUIRED", "eligibilityConfirmed")

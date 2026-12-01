@@ -2,15 +2,26 @@
 
 package com.sanova.wms.feature.lookup
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ManageSearch
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,8 +30,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -31,6 +46,7 @@ import com.sanova.wms.core.data.db.LocationEntity
 import com.sanova.wms.core.data.db.ProductEntity
 import com.sanova.wms.core.data.net.BoxDetailDto
 import com.sanova.wms.core.data.repo.Cached
+import com.sanova.wms.core.data.repo.CatalogRefresher
 import com.sanova.wms.core.data.repo.CatalogRepository
 import com.sanova.wms.core.data.repo.OnlineRepository
 import com.sanova.wms.core.data.repo.parseInstant
@@ -41,25 +57,42 @@ import com.sanova.wms.core.domain.ProjectedBox
 import com.sanova.wms.feature.receipt.receiptTypeLabel
 import com.sanova.wms.feature.scan.ScanPurpose
 import com.sanova.wms.feature.scan.ScanResultEffect
+import com.sanova.wms.ui.components.allChip
+import com.sanova.wms.ui.components.filterValue
+import com.sanova.wms.ui.components.FILTER_ALL
 import com.sanova.wms.ui.components.Banner
 import com.sanova.wms.ui.components.BannerKind
+import com.sanova.wms.ui.components.BottomActions
 import com.sanova.wms.ui.components.BoxRow
 import com.sanova.wms.ui.components.DataStamp
-import com.sanova.wms.ui.components.EmptyState
+import com.sanova.wms.ui.components.FilterField
+import com.sanova.wms.ui.components.FilterIconButton
+import com.sanova.wms.ui.components.FilterSheet
 import com.sanova.wms.ui.components.Fmt
+import com.sanova.wms.ui.components.InfoCard
 import com.sanova.wms.ui.components.KeyValue
 import com.sanova.wms.ui.components.LoadingBlock
-import com.sanova.wms.ui.components.NavRow
+import com.sanova.wms.ui.components.NoResults
 import com.sanova.wms.ui.components.OfflineBanner
 import com.sanova.wms.ui.components.PageColumn
+import com.sanova.wms.ui.components.Pill
+import com.sanova.wms.ui.components.RemovableChip
+import com.sanova.wms.ui.components.ResultBanner
 import com.sanova.wms.ui.components.SanovaCard
+import com.sanova.wms.ui.components.ScentBoxIcon
+import com.sanova.wms.ui.components.ShelfIcon
 import com.sanova.wms.ui.components.ScreenScaffold
+import com.sanova.wms.ui.components.SearchField
 import com.sanova.wms.ui.components.SectionTitle
-import com.sanova.wms.ui.components.TextInput
+import com.sanova.wms.ui.components.SelectorOption
+import com.sanova.wms.ui.components.TopBarIcon
 import com.sanova.wms.ui.components.boxText
 import com.sanova.wms.ui.components.errorText
 import com.sanova.wms.ui.components.pcsText
 import com.sanova.wms.ui.nav.Routes
+import com.sanova.wms.ui.theme.SanovaColors
+import com.sanova.wms.ui.theme.SanovaIcons
+import com.sanova.wms.ui.theme.Spacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,6 +106,7 @@ import kotlinx.coroutines.launch
 class LookupViewModel @Inject constructor(
     savedState: SavedStateHandle,
     catalog: CatalogRepository,
+    refresher: CatalogRefresher,
     private val online: OnlineRepository,
     session: SessionManager,
     connectivity: Connectivity,
@@ -85,6 +119,8 @@ class LookupViewModel @Inject constructor(
     val shelves = catalog.shelves(wid).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val locations = catalog.locations(wid).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val cursor = catalog.cursor(wid).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    /** Kết quả lần "Tải dữ liệu" gần nhất (M106: chưa tải được dữ liệu mới). */
+    val refreshState = refresher.state
     val projection = catalog.projection(active?.account?.id ?: "", wid).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val locationId: String? = savedState["locationId"]
     val productId: String? = savedState["productId"]
@@ -127,135 +163,258 @@ class LookupViewModel @Inject constructor(
     }
 }
 
+/** "T001 / Tầng 1" như mockup. */
+private fun LocationEntity.label() = "$shelfCode / $tierName"
+
+/** Bộ lọc tra cứu (D05/D08). */
+private data class LookupFilter(
+    val productId: String? = null,
+    val received: String? = null,
+    val shelved: String? = null,
+    val state: String? = null,
+    val shelf: String? = null,
+    val tier: String? = null,
+) {
+    val count get() = listOfNotNull(productId, received, shelved, state, shelf, tier).size
+    val byLocation get() = (shelf != null || tier != null) && productId == null && received == null && shelved == null && state == null
+}
+
+/**
+ * M097 (lưới sản phẩm), M098 (danh sách box khi lọc/tìm), M101 (lưới vị trí khi lọc kệ/tầng), M105 (chưa có dữ liệu trên máy),
+ * M106 (chưa tải được dữ liệu mới). Tìm kiếm + quét + bộ lọc D08.
+ */
 @Composable
 fun LookupScreen(nav: NavController, showBack: Boolean, vm: LookupViewModel = hiltViewModel()) {
     val projection by vm.projection.collectAsState()
     val products by vm.products.collectAsState()
-    val shelves by vm.shelves.collectAsState()
     val locations by vm.locations.collectAsState()
     val cursor by vm.cursor.collectAsState()
     val online by vm.isOnline.collectAsState()
+    val refresh by vm.refreshState.collectAsState()
     var notFound by remember { mutableStateOf<String?>(null) }
+    var showFilter by rememberSaveable { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(LookupFilter()) }
+    // Gom một lần cho mỗi bản projection; các ô lưới và danh sách chỉ tra map (không lọc lại toàn bộ box ở từng ô khi cuộn).
+    val onShelfAll = remember(projection) { projection?.boxes?.values?.filter { it.onShelf } ?: emptyList() }
+    val shelfByProduct = remember(onShelfAll) { onShelfAll.groupBy { it.box.productId } }
+    val shelfByLocation = remember(onShelfAll) { onShelfAll.groupBy { it.box.locationId } }
+    val productById = remember(products) { products.associateBy { it.id } }
     ScanResultEffect(nav) { hits ->
         val code = hits.firstOrNull()?.code ?: return@ScanResultEffect
         val id = vm.boxIdForCode(code)
         if (id != null) nav.navigate(Routes.box(id)) else { vm.query = code; notFound = code }
     }
-    ScreenScaffold(stringResource(R.string.lookup_title), onBack = if (showBack) ({ nav.popBackStack() }) else null) { padding ->
-        PageColumn(padding) {
-            if (!online) item { OfflineBanner(savedAt = cursor?.lastSuccessAt) } else item { DataStamp(cursor?.lastSuccessAt) }
-            item {
-                TextInput(stringResource(R.string.lookup_search_hint), vm.query, { vm.query = it.take(32) }, trailing = {
-                    IconButton(onClick = { nav.navigate(Routes.scan(ScanPurpose.LOOKUP_BOX.name)) }) {
-                        Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.cd_scan_box))
-                    }
-                })
+    val noData = projection == null || cursor == null
+    val failed = refresh is CatalogRefresher.State.Failed
+    val locs = locations.associateBy { it.id }
+    val chips = buildList {
+        filter.productId?.let { id ->
+            add((if (id == FILTER_ALL) allChip(R.string.filter_product) else products.firstOrNull { it.id == id }?.canonicalCode ?: id) to { filter = filter.copy(productId = null) })
+        }
+        filter.received?.let {
+            add((if (it == FILTER_ALL) allChip(R.string.field_received_date) else stringResource(R.string.box_received_on, Fmt.date(it))) to { filter = filter.copy(received = null) })
+        }
+        filter.shelved?.let {
+            add((if (it == FILTER_ALL) allChip(R.string.field_shelved_date) else stringResource(R.string.box_shelved_on, Fmt.date(it))) to { filter = filter.copy(shelved = null) })
+        }
+        filter.state?.let {
+            add((if (it == FILTER_ALL) allChip(R.string.lookup_filter_state)
+                else stringResource(if (it == "ON_SHELF") R.string.box_state_on_shelf else R.string.box_state_issued)) to { filter = filter.copy(state = null) })
+        }
+        filter.shelf?.let { add((if (it == FILTER_ALL) allChip(R.string.field_shelf) else stringResource(R.string.select_chip_shelf, it)) to { filter = filter.copy(shelf = null) }) }
+        filter.tier?.let { add((if (it == FILTER_ALL) allChip(R.string.field_tier) else it) to { filter = filter.copy(tier = null) }) }
+    }
+    ScreenScaffold(stringResource(R.string.lookup_title), onBack = if (showBack) ({ nav.popBackStack() }) else null, actions = {
+        TopBarIcon(SanovaIcons.DownloadData, stringResource(R.string.cd_download_data), onClick = { nav.navigate(Routes.LOADING_DATA) }, iconSize = 28.dp)
+    }, bottomBar = {
+        when {
+            noData -> BottomActions(stringResource(R.string.lookup_download_when_online), onPrimary = { nav.navigate(Routes.LOADING_DATA) }, primaryEnabled = online)
+            failed -> BottomActions(stringResource(R.string.lookup_reload), onPrimary = { nav.navigate(Routes.LOADING_DATA) })
+        }
+    }) { padding ->
+        PageColumn(padding, spacing = Spacing.sm) {
+            item { DataStamp(cursor?.lastSuccessAt) }
+            if (failed && !noData) item {
+                Banner(BannerKind.INFO, stringResource(R.string.refresh_failed), stringResource(R.string.lookup_showing_saved, Fmt.dateTime(cursor?.lastSuccessAt)),
+                    Modifier.padding(top = Spacing.sm))
             }
-            notFound?.let { code -> item { Banner(BannerKind.WARNING, stringResource(R.string.lookup_box_not_in_cache, code), stringResource(R.string.lookup_no_cache_hint)) } }
-            if (projection == null || cursor == null) {
-                item { EmptyState(Icons.Outlined.Inventory2, stringResource(R.string.data_none), stringResource(R.string.lookup_no_cache_hint)) }
-            } else if (vm.query.isBlank()) {
-                val onShelf = vm.onShelfBoxes()
-                item { SectionTitle(stringResource(R.string.lookup_by_product)) }
-                items(products.size, key = { "p" + products[it].id }) { i ->
-                    val p = products[i]
-                    val boxes = onShelf.filter { it.box.productId == p.id }
-                    NavRow(p.canonicalCode, "${boxText(boxes.size)} · ${pcsText(boxes.sumOf { it.box.onShelfPcs })}", null, { nav.navigate(Routes.product(p.id)) })
+            item {
+                Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    SearchField(vm.query, { vm.query = it.take(32); notFound = null }, stringResource(R.string.select_search_placeholder), Modifier.weight(1f),
+                        onScan = { nav.navigate(Routes.scan(ScanPurpose.LOOKUP_BOX.name)) })
+                    Spacer(Modifier.width(Spacing.md))
+                    FilterIconButton(filter.count, { showFilter = true })
                 }
-                item { SectionTitle(stringResource(R.string.lookup_by_shelf)) }
-                items(shelves.size, key = { "s" + shelves[it].id }) { i ->
-                    val s = shelves[i]
-                    val locs = locations.filter { it.shelfId == s.id }
-                    SanovaCard {
-                        Text(s.code + if (!s.active) " · " + stringResource(R.string.common_inactive) else "", style = MaterialTheme.typography.titleMedium)
-                        locs.forEach { l ->
-                            val occ = projection?.occupancy?.get(l.id) ?: l.occupiedSlots
-                            NavRow(l.code, stringResource(R.string.location_occupancy, occ, l.capacitySlots), null, { nav.navigate(Routes.location(l.id)) })
+            }
+            if (chips.isNotEmpty()) item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    chips.forEach { (label, remove) -> RemovableChip(label, onRemove = remove) }
+                }
+            }
+            notFound?.let { code -> item { ResultBanner(SanovaIcons.Search, stringResource(R.string.lookup_box_not_in_cache, code),
+                listOf(stringResource(R.string.scan_not_in_cache_hint)), success = false) } }
+            if (noData) {
+                if (!online) item {
+                    Banner(BannerKind.WARNING, stringResource(R.string.saved_offline_title), stringResource(R.string.lookup_no_data_offline), Modifier.padding(top = Spacing.sm))
+                }
+                item { NoResults(stringResource(R.string.lookup_no_data_title), stringResource(R.string.lookup_no_data_message)) }
+                return@PageColumn
+            }
+            val q = vm.query.trim().uppercase()
+            if (q.isEmpty() && filter.count == 0) {
+                // M097: lưới sản phẩm.
+                item { SectionTitle(stringResource(R.string.select_list_title_plain), Modifier.padding(top = Spacing.sm)) }
+                val rows = products.filter { it.active }.chunked(2)
+                items(rows.size) { i ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        rows[i].forEach { p ->
+                            val boxes = shelfByProduct[p.id].orEmpty()
+                            ProductTile(p.canonicalCode, boxes.size, boxes.sumOf { it.box.onShelfPcs }, Modifier.weight(1f)) { nav.navigate(Routes.product(p.id)) }
                         }
+                        if (rows[i].size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else if (q.isEmpty() && filter.byLocation) {
+                // M101: lưới vị trí theo kệ/tầng.
+                item { SectionTitle(stringResource(R.string.select_list_plain), Modifier.padding(top = Spacing.sm)) }
+                // Kệ/Tầng = "Tất cả" → mọi vị trí của mọi kệ.
+                val shelfSel = filter.shelf.filterValue()
+                val tierSel = filter.tier.filterValue()
+                val list = locations.filter { (shelfSel == null || it.shelfCode == shelfSel) && (tierSel == null || it.tierName == tierSel) }
+                val rows = list.chunked(2)
+                items(rows.size) { i ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        rows[i].forEach { l ->
+                            val here = shelfByLocation[l.id].orEmpty()
+                            val pcs = here.map { it.box.onShelfPcs }.distinct()
+                            LocationTile(l.label(), if (pcs.size == 1) stringResource(R.string.select_source_uniform, here.size, pcs.first())
+                                else "${boxText(here.size)} · ${pcsText(here.sumOf { it.box.onShelfPcs })}", Modifier.weight(1f)) { nav.navigate(Routes.location(l.id)) }
+                        }
+                        if (rows[i].size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             } else {
-                val boxes = vm.searchBoxes()
-                val locs = vm.searchLocations()
-                val prods = vm.searchProducts()
-                if (boxes.isEmpty() && locs.isEmpty() && prods.isEmpty()) item {
-                    EmptyState(Icons.AutoMirrored.Filled.ManageSearch, stringResource(R.string.lookup_no_result), stringResource(R.string.lookup_no_result_hint))
+                // M098: danh sách box theo tìm kiếm/bộ lọc.
+                val all = projection?.boxes?.values ?: emptyList()
+                val boxes = all.filter { pb ->
+                    val l = locs[pb.box.locationId]
+                    val p = productById[pb.box.productId]
+                    // Trạng thái: trống = đang trên kệ (mặc định); "Tất cả" = cả box trên kệ lẫn đã xuất.
+                    (when (val st = filter.state) { null -> pb.onShelf; FILTER_ALL -> true; else -> (st == "ON_SHELF") == pb.onShelf }) &&
+                        filter.productId.filterValue().let { it == null || pb.box.productId == it } &&
+                        filter.received.filterValue().let { it == null || pb.box.receivedDate == it } &&
+                        filter.shelved.filterValue().let { it == null || pb.box.shelvedDate == it } &&
+                        filter.shelf.filterValue().let { it == null || l?.shelfCode == it } &&
+                        filter.tier.filterValue().let { it == null || l?.tierName == it } &&
+                        (q.isEmpty() || pb.box.boxCode.contains(q) || pb.box.productCode.contains(q) || (p?.name?.uppercase()?.contains(q) == true) ||
+                            (l?.code?.uppercase()?.contains(q) == true) || (l?.shelfCode?.uppercase()?.contains(q) == true))
+                }.sortedBy { it.box.boxCode }
+                item { SectionTitle(stringResource(R.string.select_list_title_plain), Modifier.padding(top = Spacing.sm)) }
+                if (boxes.isEmpty()) item { NoResults(stringResource(R.string.lookup_no_result), stringResource(R.string.lookup_no_result_hint)) }
+                items(boxes.size, key = { boxes[it].box.id }) { i ->
+                    val pb = boxes[i]
+                    BoxRow(pb.box.boxCode, pb.box.productCode, pb.box.onShelfPcs,
+                        if (pb.onShelf) locs[pb.box.locationId]?.label() else stringResource(R.string.box_state_issued),
+                        receivedDate = pb.box.receivedDate, shelvedDate = pb.box.shelvedDate,
+                        note = pb.pendingReceiptNumber?.let { stringResource(R.string.projected_after, it) },
+                        onClick = { nav.navigate(Routes.box(pb.box.id)) })
                 }
-                if (prods.isNotEmpty()) {
-                    item { SectionTitle(stringResource(R.string.lookup_products)) }
-                    items(prods.size, key = { "p" + prods[it].id }) { i -> NavRow(prods[i].canonicalCode, prods[i].name, null, { nav.navigate(Routes.product(prods[i].id)) }) }
-                }
-                if (locs.isNotEmpty()) {
-                    item { SectionTitle(stringResource(R.string.lookup_locations)) }
-                    items(locs.size, key = { "l" + locs[it].id }) { i ->
-                        val l = locs[i]
-                        NavRow(l.code, stringResource(R.string.location_occupancy, projection?.occupancy?.get(l.id) ?: l.occupiedSlots, l.capacitySlots), null,
-                            { nav.navigate(Routes.location(l.id)) })
-                    }
-                }
-                if (boxes.isNotEmpty()) {
-                    item { SectionTitle(stringResource(R.string.lookup_boxes)) }
-                    items(boxes.size, key = { "b" + boxes[it].box.id }) { i ->
-                        val pb = boxes[i]
-                        BoxRow(pb.box.boxCode, pb.box.productCode, pb.box.onShelfPcs,
-                            if (pb.onShelf) locations.firstOrNull { it.id == pb.box.locationId }?.code else stringResource(R.string.box_state_issued),
-                            receivedDate = pb.box.receivedDate, note = pb.pendingReceiptNumber?.let { stringResource(R.string.projected_after, it) },
-                            onClick = { nav.navigate(Routes.box(pb.box.id)) })
-                    }
-                }
+            }
+        }
+    }
+    if (showFilter) {
+        val pool = projection?.boxes?.values ?: emptyList()
+        FilterSheet(
+            title = stringResource(R.string.filter_title),
+            fields = listOf(
+                FilterField("product", SanovaIcons.Box, stringResource(R.string.filter_product), products.filter { it.active }.map { SelectorOption(it.id, it.canonicalCode) }),
+                FilterField("received", SanovaIcons.Calendar, stringResource(R.string.field_received_date),
+                    pool.map { it.box.receivedDate }.distinct().sortedDescending().map { SelectorOption(it, Fmt.date(it)) }),
+                FilterField("shelved", SanovaIcons.Calendar, stringResource(R.string.field_shelved_date),
+                    pool.mapNotNull { it.box.shelvedDate }.distinct().sortedDescending().map { SelectorOption(it, Fmt.date(it)) }),
+                FilterField("state", SanovaIcons.Box, stringResource(R.string.lookup_filter_state), listOf(
+                    SelectorOption("ON_SHELF", stringResource(R.string.box_state_on_shelf)), SelectorOption("ISSUED", stringResource(R.string.box_state_issued))),
+                    fieldWidth = 132.dp),
+                FilterField("shelf", SanovaIcons.Box, stringResource(R.string.field_shelf), locations.map { it.shelfCode }.distinct().sorted().map { SelectorOption(it, it) },
+                    image = R.drawable.ic_shelf,
+                    fieldWidth = 113.dp),
+                FilterField("tier", SanovaIcons.History, stringResource(R.string.field_tier), locations.map { it.tierName }.distinct().sorted().map { SelectorOption(it, it) },
+                    fieldWidth = 90.dp),
+            ),
+            values = mapOf("product" to filter.productId, "received" to filter.received, "shelved" to filter.shelved, "state" to filter.state,
+                "shelf" to filter.shelf, "tier" to filter.tier),
+            onApply = { v -> filter = LookupFilter(v["product"], v["received"], v["shelved"], v["state"], v["shelf"], v["tier"]); showFilter = false },
+            onDismiss = { showFilter = false },
+        )
+    }
+}
+
+/** Ô sản phẩm (M097): icon thùng theo mùi + mã Bold 14; dưới cùng "23 Box" "240 PCS" Bold 12 căn phải. */
+@Composable
+private fun ProductTile(code: String, boxes: Int, pcs: Int, modifier: Modifier, onClick: () -> Unit) {
+    SanovaCard(modifier.heightIn(min = 84.dp), onClick = onClick, contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md, top = Spacing.md, bottom = 10.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            ScentBoxIcon(code, size = 36.dp)
+            Spacer(Modifier.width(Spacing.sm))
+            Text(code, style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface, modifier = Modifier.padding(top = Spacing.xs))
+        }
+        Spacer(Modifier.height(Spacing.xs))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Text(stringResource(R.string.lookup_tile_boxes, boxes), style = MaterialTheme.typography.labelMedium, color = SanovaColors.OnSurface)
+            Spacer(Modifier.width(Spacing.xl))
+            Text(pcsText(pcs), style = MaterialTheme.typography.labelMedium, color = SanovaColors.OnSurface)
+        }
+    }
+}
+
+/** Ô vị trí (M101): icon kệ + "T001 / Tầng 1" Bold 12 + số box R12 #637580. */
+@Composable
+private fun LocationTile(title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
+    SanovaCard(modifier.heightIn(min = 60.dp), onClick = onClick, contentPadding = PaddingValues(Spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ShelfIcon(size = 28.dp)
+            Spacer(Modifier.width(Spacing.md))
+            Column {
+                Text(title, style = MaterialTheme.typography.labelMedium, color = SanovaColors.OnSurface)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = SanovaColors.Outline)
             }
         }
     }
 }
 
+/** M102: mốc dữ liệu, thẻ Tổng số box / Tồn đã cập nhật / Vị trí, "Hiển thị n trong n box trên kệ.", danh sách box. */
 @Composable
 fun LocationDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel()) {
     val locations by vm.locations.collectAsState()
     val projection by vm.projection.collectAsState()
-    val products by vm.products.collectAsState()
     val cursor by vm.cursor.collectAsState()
     val l = locations.firstOrNull { it.id == vm.locationId }
-    ScreenScaffold(l?.code ?: stringResource(R.string.lookup_location), onBack = { nav.popBackStack() }, actions = {
-        if (vm.isTeamLeader && l != null) {
-            IconButton(onClick = { nav.navigate(Routes.label(l.id)) }) { Icon(Icons.Filled.QrCode2, stringResource(R.string.label_title)) }
-            IconButton(onClick = { nav.navigate(Routes.tierForm(l.shelfId, l.id)) }) { Icon(Icons.Filled.Edit, stringResource(R.string.common_edit)) }
-        }
-    }) { padding ->
+    ScreenScaffold(l?.label() ?: stringResource(R.string.lookup_location), onBack = { nav.popBackStack() }) { padding ->
         PageColumn(padding) {
             if (l == null) {
-                item { EmptyState(Icons.Outlined.Inventory2, stringResource(R.string.data_none), stringResource(R.string.lookup_no_cache_hint)) }
+                item { NoResults(stringResource(R.string.lookup_no_data_title), stringResource(R.string.lookup_no_data_message)) }
                 return@PageColumn
             }
             item { DataStamp(cursor?.lastSuccessAt) }
             val boxes = projection?.boxes?.values?.filter { it.onShelf && it.box.locationId == l.id }?.sortedBy { it.box.boxCode } ?: emptyList()
-            val projected = projection?.occupancy?.get(l.id) ?: l.occupiedSlots
             item {
-                SanovaCard {
-                    KeyValue(stringResource(R.string.field_shelf), l.shelfCode)
-                    KeyValue(stringResource(R.string.field_tier), "${l.tierCode} · ${l.tierName}")
-                    KeyValue(stringResource(R.string.location_capacity), boxText(l.capacitySlots))
-                    KeyValue(stringResource(R.string.location_confirmed_occupied), boxText(l.occupiedSlots))
-                    if (projected != l.occupiedSlots) KeyValue(stringResource(R.string.location_projected_occupied), boxText(projected))
-                    KeyValue(stringResource(R.string.location_free), boxText((l.capacitySlots - projected).coerceAtLeast(0)), emphasis = true)
-                    KeyValue(stringResource(R.string.location_total_pcs), pcsText(boxes.sumOf { it.box.onShelfPcs }))
-                    KeyValue(stringResource(R.string.location_allowed_products), if (l.allowedProductIds.isBlank()) stringResource(R.string.location_all_products)
-                        else l.allowedProductIds.split(',').mapNotNull { id -> products.firstOrNull { it.id == id }?.canonicalCode }.joinToString(", "))
-                    if (!l.active) Text(stringResource(R.string.location_inactive), color = MaterialTheme.colorScheme.error)
+                InfoCard {
+                    KeyValue(stringResource(R.string.lookup_total_boxes), boxText(boxes.size))
+                    KeyValue(stringResource(R.string.lookup_stock_updated), pcsText(boxes.sumOf { it.box.onShelfPcs }))
+                    KeyValue(stringResource(R.string.field_location), l.label())
                 }
             }
-            if (projected != l.occupiedSlots) item {
-                Banner(BannerKind.INFO, stringResource(R.string.projection_title), stringResource(R.string.projection_message))
-            }
-            item { SectionTitle(stringResource(R.string.lookup_boxes_here, boxes.size)) }
+            item { Text(stringResource(R.string.lookup_showing_n_of, boxes.size, boxes.size), style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant) }
             items(boxes.size, key = { boxes[it].box.id }) { i ->
                 val pb = boxes[i]
-                BoxRow(pb.box.boxCode, pb.box.productCode, pb.box.onShelfPcs, null, receivedDate = pb.box.receivedDate, shelvedDate = pb.box.shelvedDate,
+                BoxRow(pb.box.boxCode, pb.box.productCode, pb.box.onShelfPcs, l.label(), receivedDate = pb.box.receivedDate, shelvedDate = pb.box.shelvedDate,
                     note = pb.pendingReceiptNumber?.let { stringResource(R.string.projected_after, it) }, onClick = { nav.navigate(Routes.box(pb.box.id)) })
             }
         }
     }
 }
 
+/** M103: mốc dữ liệu, thẻ Tổng số box / Tồn trên kệ, "Hiển thị n trong n box trên kệ.", danh sách box. */
 @Composable
 fun ProductDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel()) {
     val products by vm.products.collectAsState()
@@ -266,39 +425,29 @@ fun ProductDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel(
     ScreenScaffold(p?.canonicalCode ?: stringResource(R.string.field_product), onBack = { nav.popBackStack() }) { padding ->
         PageColumn(padding) {
             if (p == null) {
-                item { EmptyState(Icons.Outlined.Inventory2, stringResource(R.string.data_none), stringResource(R.string.lookup_no_cache_hint)) }
+                item { NoResults(stringResource(R.string.lookup_no_data_title), stringResource(R.string.lookup_no_data_message)) }
                 return@PageColumn
             }
             item { DataStamp(cursor?.lastSuccessAt) }
-            val boxes = projection?.boxes?.values?.filter { it.onShelf && it.box.productId == p.id } ?: emptyList()
+            val boxes = projection?.boxes?.values?.filter { it.onShelf && it.box.productId == p.id }?.sortedBy { it.box.boxCode } ?: emptyList()
             item {
-                SanovaCard {
-                    KeyValue(stringResource(R.string.product_name), p.name)
-                    KeyValue(stringResource(R.string.product_prefix), p.boxPrefix)
-                    KeyValue(stringResource(R.string.product_default_pack), pcsText(p.defaultPackSize))
-                    if (p.aliases.isNotBlank()) KeyValue(stringResource(R.string.product_aliases), p.aliases.split(',').joinToString(", ") { it.substringAfter(':') })
-                    KeyValue(stringResource(R.string.product_on_shelf), "${boxText(boxes.size)} · ${pcsText(boxes.sumOf { it.box.onShelfPcs })}", emphasis = true)
+                InfoCard {
+                    KeyValue(stringResource(R.string.lookup_total_boxes), boxText(boxes.size))
+                    KeyValue(stringResource(R.string.product_on_shelf), pcsText(boxes.sumOf { it.box.onShelfPcs }))
                 }
             }
-            val byLoc = boxes.groupBy { it.box.locationId }.toList().sortedBy { (id, _) -> locations.firstOrNull { it.id == id }?.code }
-            item { SectionTitle(stringResource(R.string.product_by_location)) }
-            items(byLoc.size) { i ->
-                val (locId, list) = byLoc[i]
-                NavRow(locations.firstOrNull { it.id == locId }?.code ?: "—", "${boxText(list.size)} · ${pcsText(list.sumOf { it.box.onShelfPcs })}", null,
-                    { locId?.let { nav.navigate(Routes.location(it)) } })
-            }
-            item { SectionTitle(stringResource(R.string.lookup_boxes)) }
-            val sorted = boxes.sortedBy { it.box.boxCode }
-            items(sorted.size, key = { sorted[it].box.id }) { i ->
-                val pb = sorted[i]
-                BoxRow(pb.box.boxCode, pb.box.productCode, pb.box.onShelfPcs, locations.firstOrNull { it.id == pb.box.locationId }?.code,
-                    receivedDate = pb.box.receivedDate, note = pb.pendingReceiptNumber?.let { stringResource(R.string.projected_after, it) },
-                    onClick = { nav.navigate(Routes.box(pb.box.id)) })
+            item { Text(stringResource(R.string.lookup_showing_n_of, boxes.size, boxes.size), style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant) }
+            items(boxes.size, key = { boxes[it].box.id }) { i ->
+                val pb = boxes[i]
+                BoxRow(pb.box.boxCode, pb.box.productCode, pb.box.onShelfPcs, locations.firstOrNull { it.id == pb.box.locationId }?.label(),
+                    receivedDate = pb.box.receivedDate, shelvedDate = pb.box.shelvedDate,
+                    note = pb.pendingReceiptNumber?.let { stringResource(R.string.projected_after, it) }, onClick = { nav.navigate(Routes.box(pb.box.id)) })
             }
         }
     }
 }
 
+/** M104 "Theo dõi box": thẻ đầu (mã Bold 28, badge trạng thái, sản phẩm · quy cách, lô/kệ, vị trí hiện tại, tình trạng) + dòng thời gian "Lịch sử box". */
 @Composable
 fun BoxDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel()) {
     val projection by vm.projection.collectAsState()
@@ -307,11 +456,10 @@ fun BoxDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel()) {
     val pb = vm.boxId?.let { projection?.boxes?.get(it) }
     val d = vm.detail
     val server = d?.value
-    val title = pb?.box?.boxCode ?: server?.box?.boxCode ?: stringResource(R.string.lookup_box)
-    ScreenScaffold(title, onBack = { nav.popBackStack() }) { padding ->
-        PageColumn(padding) {
+    ScreenScaffold(stringResource(R.string.lookup_box_tracking), onBack = { nav.popBackStack() }) { padding ->
+        PageColumn(padding, spacing = Spacing.lg) {
             if (pb == null && server == null && !vm.loadingDetail) {
-                item { EmptyState(Icons.Outlined.Inventory2, stringResource(R.string.data_none), stringResource(R.string.lookup_no_cache_hint)) }
+                item { NoResults(stringResource(R.string.lookup_no_data_title), stringResource(R.string.lookup_no_data_message)) }
                 return@PageColumn
             }
             if (pb != null) {
@@ -320,16 +468,34 @@ fun BoxDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel()) {
                     Banner(BannerKind.INFO, stringResource(R.string.projected_after, pb.pendingReceiptNumber ?: ""), stringResource(R.string.projection_message))
                 }
                 item {
-                    SanovaCard {
-                        KeyValue(stringResource(R.string.field_product), b.productCode)
-                        KeyValue(stringResource(R.string.box_state), stringResource(if (b.state == BoxStates.ON_SHELF) R.string.box_state_on_shelf else R.string.box_state_issued))
-                        KeyValue(stringResource(R.string.field_location), b.locationId?.let { id -> locations.firstOrNull { it.id == id }?.code } ?: "—")
-                        KeyValue(stringResource(R.string.box_on_shelf_pcs), pcsText(b.onShelfPcs), emphasis = true)
-                        KeyValue(stringResource(R.string.field_pack_size), pcsText(b.packSize))
-                        KeyValue(stringResource(R.string.field_received_date), Fmt.date(b.receivedDate))
-                        KeyValue(stringResource(R.string.field_shelved_date), Fmt.date(b.shelvedDate))
-                        b.externalBatchCode?.let { KeyValue(stringResource(R.string.field_batch_code), it) }
-                        server?.sourceBoxCode?.let { KeyValue(stringResource(R.string.box_source_box), it) }
+                    SanovaCard(contentPadding = PaddingValues(Spacing.lg)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(b.boxCode, style = MaterialTheme.typography.headlineMedium, color = SanovaColors.OnSurface, modifier = Modifier.weight(1f))
+                            if (b.state == BoxStates.ON_SHELF) Pill(stringResource(R.string.box_state_on_shelf), SanovaColors.PrimaryContainer, SanovaColors.OnPrimaryContainer)
+                            else Pill(stringResource(R.string.box_state_issued))
+                        }
+                        Text(stringResource(R.string.lookup_box_product_pack, b.productCode, b.packSize), style = MaterialTheme.typography.bodyMedium,
+                            color = SanovaColors.OnSurfaceVariant)
+                        Spacer(Modifier.height(Spacing.md))
+                        Row {
+                            Text(stringResource(R.string.scan_batch_line, Fmt.date(b.receivedDate)), style = MaterialTheme.typography.bodySmall,
+                                color = SanovaColors.OnSurfaceVariant, modifier = Modifier.weight(1f))
+                            b.shelvedDate?.let { Text(stringResource(R.string.lookup_box_shelved, Fmt.date(it)), style = MaterialTheme.typography.bodySmall,
+                                color = SanovaColors.OnSurfaceVariant) }
+                        }
+                        Spacer(Modifier.height(Spacing.xs))
+                        Row(Modifier.padding(vertical = 6.dp)) {
+                            Text(stringResource(R.string.lookup_box_current_location), style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant,
+                                modifier = Modifier.weight(1f))
+                            Text(b.locationId?.let { id -> locations.firstOrNull { it.id == id }?.label() } ?: "—", style = MaterialTheme.typography.labelMedium,
+                                color = SanovaColors.OnSurface)
+                        }
+                        Row(Modifier.padding(vertical = 6.dp)) {
+                            Text(stringResource(R.string.box_note_condition), style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant,
+                                modifier = Modifier.weight(1f))
+                            Text(if (b.onShelfPcs >= b.packSize) stringResource(R.string.box_note_normal) else stringResource(R.string.lookup_box_partial, b.onShelfPcs),
+                                style = MaterialTheme.typography.labelMedium, color = SanovaColors.Primary)
+                        }
                     }
                 }
             }
@@ -338,33 +504,44 @@ fun BoxDetailScreen(nav: NavController, vm: LookupViewModel = hiltViewModel()) {
             if (d != null && d.value == null && d.error != null) item {
                 Banner(BannerKind.WARNING, stringResource(R.string.box_history_unavailable), errorText(d.error))
             }
-            if (server != null) {
+            if (server != null && server.history.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.box_history)) }
-                items(server.history.size, key = { server.history[it].movementId }) { i ->
-                    val h = server.history[i]
-                    val rid = h.receiptId
-                    SanovaCard(onClick = if (!h.restricted && rid != null) ({ nav.navigate(Routes.timeline(rid)) }) else null) {
-                        Text("${Fmt.date(h.businessDate)} · ${h.receiptType?.let { receiptTypeLabel(it) } ?: h.kind}", style = MaterialTheme.typography.titleSmall)
-                        Text(listOfNotNull(h.locationCode, (if (h.deltaPcs > 0) "+" else "") + pcsText(h.deltaPcs)).joinToString(" · "),
-                            style = MaterialTheme.typography.bodyMedium)
-                        Text(if (h.restricted) stringResource(R.string.box_history_restricted)
-                            else listOfNotNull(h.receiptNumber, h.creatorName, Fmt.dateTime(parseInstant(h.committedAt))).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (server.issueLines.isNotEmpty()) {
-                    item { SectionTitle(stringResource(R.string.box_issue_lines)) }
-                    items(server.issueLines.size, key = { server.issueLines[it].issueLineId }) { i ->
-                        val il = server.issueLines[i]
-                        SanovaCard {
-                            Text(stringResource(R.string.return_issue_line_title, il.receiptNumber, Fmt.date(il.issueDate)), style = MaterialTheme.typography.titleSmall)
-                            KeyValue(stringResource(R.string.return_issued), pcsText(il.issuedPcs))
-                            KeyValue(stringResource(R.string.return_returned), pcsText(il.returnedPcs))
-                            KeyValue(stringResource(R.string.return_remaining), pcsText(il.remainingPcs), emphasis = true)
+                item {
+                    Column {
+                        server.history.forEachIndexed { i, h ->
+                            val rid = h.receiptId
+                            val at = parseInstant(h.committedAt)
+                            BoxHistoryItem(
+                                time = at?.let { "${Fmt.time(it)} · ${Fmt.date(h.businessDate).take(5)}" } ?: Fmt.date(h.businessDate),
+                                title = h.receiptType?.let { receiptTypeLabel(it) } ?: h.kind,
+                                detail = if (h.restricted) stringResource(R.string.box_history_restricted)
+                                else listOfNotNull(h.locationCode, (if (h.deltaPcs > 0) "+" else "") + pcsText(h.deltaPcs), h.receiptNumber).joinToString(" · "),
+                                last = i == server.history.lastIndex,
+                                onClick = if (!h.restricted && rid != null) ({ nav.navigate(Routes.timeline(rid)) }) else null,
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Mốc lịch sử box (M104): chấm teal + đường nối #DCE5E8; giờ R12, tiêu đề Bold 16, chi tiết R12. */
+@Composable
+private fun BoxHistoryItem(time: String, title: String, detail: String, last: Boolean, onClick: (() -> Unit)?) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
+        Column(Modifier.width(16.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(Spacing.xs))
+            Box(Modifier.size(8.dp).background(SanovaColors.Primary, CircleShape))
+            if (!last) Box(Modifier.width(1.5.dp).weight(1f).background(SanovaColors.OutlineVariant))
+        }
+        Spacer(Modifier.width(Spacing.md))
+        Column(Modifier.weight(1f).padding(bottom = if (last) 0.dp else Spacing.lg)) {
+            Text(time, style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant)
+            Spacer(Modifier.height(Spacing.xs))
+            Text(title, style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant)
         }
     }
 }

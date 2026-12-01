@@ -3,28 +3,26 @@
 package com.sanova.wms.feature.inbound
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -67,11 +66,15 @@ import com.sanova.wms.ui.components.BottomActions
 import com.sanova.wms.ui.components.BoxRow
 import com.sanova.wms.ui.components.DateInput
 import com.sanova.wms.ui.components.Fmt
+import com.sanova.wms.ui.components.InfoCard
 import com.sanova.wms.ui.components.KeyValue
 import com.sanova.wms.ui.components.NumberInput
 import com.sanova.wms.ui.components.PageColumn
+import com.sanova.wms.ui.components.PrimaryButton
 import com.sanova.wms.ui.components.SanovaCard
+import com.sanova.wms.ui.components.SanovaDialog
 import com.sanova.wms.ui.components.ScreenScaffold
+import com.sanova.wms.ui.components.SecondaryButton
 import com.sanova.wms.ui.components.SectionTitle
 import com.sanova.wms.ui.components.SelectorField
 import com.sanova.wms.ui.components.SelectorOption
@@ -84,6 +87,8 @@ import com.sanova.wms.ui.components.errorText
 import com.sanova.wms.ui.components.pcsText
 import com.sanova.wms.ui.nav.Routes
 import com.sanova.wms.ui.nav.SCAN_RESULT_KEY
+import com.sanova.wms.ui.theme.SanovaColors
+import com.sanova.wms.ui.theme.SanovaIcons
 import com.sanova.wms.ui.theme.Spacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -114,6 +119,12 @@ data class GroupForm(
 )
 
 data class GroupPreview(val range: RangeResult?, val totalPcs: Int, val freeSlots: Int?, val conflicts: List<String>)
+
+/** Giá trị "Tất cả" của ô Tầng: box được xếp lần lượt từ tầng 1 đến tầng cuối của kệ đã chọn, đầy tầng này mới sang tầng sau. */
+const val ALL_TIERS = "ALL"
+
+/** Một tầng nhận được (đang dùng, cho phép sản phẩm) và số chỗ còn trống của nó. */
+data class TierSlot(val location: LocationEntity, val free: Int)
 
 @HiltViewModel
 class InboundViewModel @Inject constructor(
@@ -199,7 +210,22 @@ class InboundViewModel @Inject constructor(
     fun onScan(hits: List<ScanHit>) {
         val hit = hits.firstOrNull() ?: return
         when (scanField) {
-            "product" -> hit.productId?.let { pid -> products.value.firstOrNull { it.id == pid }?.let { selectProduct(it) } }
+            // Quét nhãn box ở ô Sản phẩm (nhãn có mã + mùi + ngày): chọn sản phẩm, và nếu đây là box mới chưa có trên máy
+            // thì điền luôn Mã box đầu (khi còn trống) và Ngày nhập lô (khi còn trống, nguồn: nhãn).
+            "product" -> hit.productId?.let { pid -> products.value.firstOrNull { it.id == pid } }?.let { p ->
+                val code = BoxCode.parseOrNull(hit.code)?.value
+                val isNewBox = code != null && projection.value?.byCode(code) == null && lines.value.none { it.boxCode == code }
+                update {
+                    it.copy(
+                        productId = p.id,
+                        packSize = it.packSize.ifEmpty { p.defaultPackSize.toString() },
+                        locationId = if (it.productId == p.id) it.locationId else null,
+                        firstBoxCode = if (isNewBox && it.firstBoxCode.isBlank()) code else it.firstBoxCode,
+                        receivedDate = if (isNewBox) it.receivedDate ?: hit.labelDate?.let(LocalDate::parse) else it.receivedDate,
+                        receivedFromLabel = if (isNewBox && it.receivedDate == null && hit.labelDate != null) true else it.receivedFromLabel,
+                    )
+                }
+            }
             else -> update {
                 val p = products.value.firstOrNull { pr -> pr.id == hit.productId }
                 it.copy(
@@ -220,6 +246,22 @@ class InboundViewModel @Inject constructor(
         return (proj?.free(loc) ?: (loc.capacitySlots - loc.occupiedSlots)) - usedByOthers
     }
 
+    /** Các tầng của kệ nhận được sản phẩm (đang dùng, đúng sản phẩm được phép), theo thứ tự tầng 1 → cuối. */
+    fun eligibleTiers(shelfId: String?, product: ProductEntity?, proj: Projection?): List<TierSlot> =
+        locations.value.filter { l ->
+            l.shelfId == shelfId && l.active && (l.allowedProductIds.isBlank() || product == null || product.id in l.allowedProductIds.split(','))
+        }.sortedWith(compareBy<LocationEntity>({ it.sortOrder }, { it.tierCode })).map { TierSlot(it, freeSlots(it, proj).coerceAtLeast(0)) }
+
+    /** "Tất cả": vị trí của từng box theo thứ tự (lấp tầng 1 trước, rồi tầng 2…); null khi cả kệ không đủ chỗ. */
+    fun allTiersPlan(shelfId: String?, product: ProductEntity?, count: Int, proj: Projection?): List<LocationEntity>? {
+        val plan = mutableListOf<LocationEntity>()
+        for (t in eligibleTiers(shelfId, product, proj)) {
+            repeat(minOf(t.free, count - plan.size)) { plan += t.location }
+            if (plan.size == count) break
+        }
+        return if (plan.size == count) plan else null
+    }
+
     fun preview(): GroupPreview {
         val f = form
         val count = f.boxCount.toIntOrNull()
@@ -231,7 +273,8 @@ class InboundViewModel @Inject constructor(
         val conflicts = (range as? RangeResult.Ok)?.codes?.map { it.value }?.filter { code ->
             proj?.byCode(code) != null || lines.value.any { it.boxCode == code && it.groupId != f.groupId }
         } ?: emptyList()
-        return GroupPreview(range, (count ?: 0) * pack, loc?.let { freeSlots(it, proj) }, conflicts)
+        val free = if (f.locationId == ALL_TIERS) eligibleTiers(f.shelfId, product(), proj).sumOf { it.free } else loc?.let { freeSlots(it, proj) }
+        return GroupPreview(range, (count ?: 0) * pack, free, conflicts)
     }
 
     /** Lỗi từng trường; trả map trống khi hợp lệ để sinh chi tiết. */
@@ -249,11 +292,16 @@ class InboundViewModel @Inject constructor(
         val first = BoxCode.parse(f.firstBoxCode)
         if (first is com.sanova.wms.core.domain.BoxCodeResult.Err) e["firstBoxCode"] = first.error
         else if (first is com.sanova.wms.core.domain.BoxCodeResult.Ok && product != null && first.code.prefix != product.boxPrefix) e["firstBoxCode"] = "BOX_PREFIX_MISMATCH"
-        if (f.locationId == null) e["location"] = "LOCATION_REQUIRED"
-        if (reason.isBlank()) e["reason"] = "REASON_REQUIRED"
+        // Tầng đã chọn có thể vừa bị xóa (kệ bị TL xóa và máy đã tải thay đổi): coi như chưa chọn.
+        val allTiers = f.locationId == ALL_TIERS
+        if (f.locationId == null || (allTiers && shelves.value.none { it.id == f.shelfId }) || (!allTiers && locations.value.none { it.id == f.locationId }))
+            e["location"] = "LOCATION_REQUIRED"
+        // Lý do nhập không bắt buộc (yêu cầu 19/11/2026).
         val p = preview()
         (p.range as? RangeResult.Err)?.let { e["boxCount"] = it.error }
         if (p.conflicts.isNotEmpty()) e["firstBoxCode"] = "BOX_CODE_EXISTS"
+        if (allTiers && shelves.value.any { it.id == f.shelfId } && count != null && count > 0 && p.freeSlots != null && count > p.freeSlots)
+            e["location"] = "LOCATION_FULL"
         val loc = locations.value.firstOrNull { it.id == f.locationId }
         if (loc != null && count != null && p.freeSlots != null && count > p.freeSlots) e["location"] = "LOCATION_FULL"
         if (loc != null && product != null && loc.allowedProductIds.isNotBlank() && product.id !in loc.allowedProductIds.split(',')) e["location"] = "PRODUCT_NOT_ALLOWED"
@@ -269,7 +317,13 @@ class InboundViewModel @Inject constructor(
         viewModelScope.launch {
             persist()
             val group = repo.groupsNow(localId).first { it.groupId == f.groupId }
-            repo.generateGroup(localId, group, range.codes, product()!!, locations.value.first { it.id == f.locationId })
+            val placement = if (f.locationId == ALL_TIERS) {
+                allTiersPlan(f.shelfId, product(), range.codes.size, projection.value) ?: return@launch
+            } else {
+                val loc = locations.value.firstOrNull { it.id == f.locationId } ?: return@launch
+                List(range.codes.size) { loc }
+            }
+            repo.generateGroup(localId, group, range.codes, product()!!, placement)
             onDone()
         }
     }
@@ -299,8 +353,14 @@ class InboundViewModel @Inject constructor(
         val pack = group.packSize ?: product.defaultPackSize
         if (pcs <= 0) return onError("INVALID_QUANTITY")
         if (pcs > pack) return onError("PCS_EXCEEDS_PACK_SIZE")
-        val loc = locations.value.firstOrNull { it.id == group.locationId } ?: return onError("LOCATION_REQUIRED")
-        if (freeSlots(loc, projection.value) - lines.value.count { it.destLocationId == loc.id && it.groupId == form.groupId } < 1) return onError("LOCATION_FULL")
+        val sameGroup: (LocationEntity) -> Int = { l -> lines.value.count { it.destLocationId == l.id && it.groupId == form.groupId } }
+        val loc = if (group.locationId == ALL_TIERS) {
+            eligibleTiers(group.shelfId, product, projection.value).firstOrNull { it.free - sameGroup(it.location) >= 1 }?.location
+                ?: return onError("LOCATION_FULL")
+        } else {
+            locations.value.firstOrNull { it.id == group.locationId } ?: return onError("LOCATION_REQUIRED")
+        }
+        if (freeSlots(loc, projection.value) - sameGroup(loc) < 1) return onError("LOCATION_FULL")
         viewModelScope.launch { repo.addLooseLine(localId, group, product, loc, parsed, pcs, pack, note); onDone() }
     }
 
@@ -321,6 +381,10 @@ class InboundViewModel @Inject constructor(
     fun discard(onDone: () -> Unit) = viewModelScope.launch { repo.deleteDraft(localId); onDone() }
 }
 
+/**
+ * M036 (lỗi: M046/M047): "Người lập", chỉ báo bước, Sản phẩm (icon quét), Ngày nhập lô | Ngày lên kệ, Số box nhập | Mã box đầu (icon quét),
+ * Mã box cuối (chỉ đọc), thẻ "Kiểm tra trước khi sinh", Kệ | Tầng, Quy cách, Lý do nhập; nút "Lưu nháp" + "Sinh chi tiết".
+ */
 @Composable
 fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()) {
     val products by vm.products.collectAsState()
@@ -330,9 +394,7 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
     val lines by vm.lines.collectAsState()
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
     var leaving by rememberSaveable { mutableStateOf(false) }
-    val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val savedMsg = stringResource(R.string.draft_saved)
     val scanResult = nav.currentBackStackEntry?.savedStateHandle?.getStateFlow<ArrayList<String>?>(SCAN_RESULT_KEY, null)?.collectAsState()
     LaunchedEffect(scanResult?.value) {
         scanResult?.value?.let { raw ->
@@ -346,13 +408,19 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
     val preview = vm.preview()
     BackHandler { scope.launch { if (vm.isEmptyDraft()) vm.discard { nav.popBackStack() } else leaving = true } }
     ScreenScaffold(stringResource(R.string.uc_inbound), onBack = { scope.launch { if (vm.isEmptyDraft()) vm.discard { nav.popBackStack() } else leaving = true } },
-        snackbar = snackbar, bottomBar = {
+        bottomBar = {
             BottomActions(stringResource(R.string.inbound_generate), { vm.generate { nav.navigate(Routes.inboundReview(vm.localId)) } },
-                secondaryText = stringResource(R.string.common_save_draft), onSecondary = { scope.launch { vm.persist(); snackbar.showSnackbar(savedMsg) } })
+                secondaryText = stringResource(R.string.common_save_draft), onSecondary = {
+                    scope.launch {
+                        vm.persist()
+                        nav.navigate(Routes.draftSaved(vm.localId)) { popUpTo(Routes.HOME) }
+                    }
+                })
         }) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.lg) {
             item {
-                Text(stringResource(R.string.receipt_creator_readonly, vm.creator), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.receipt_creator_readonly, vm.creator), style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant)
+                Spacer(Modifier.height(Spacing.md))
                 StepIndicator(listOf(stringResource(R.string.step_info), stringResource(R.string.step_review)), 0)
             }
             if (lines.isNotEmpty()) item {
@@ -360,70 +428,60 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
                     actionText = stringResource(R.string.inbound_view_review), onAction = { nav.navigate(Routes.inboundReview(vm.localId)) })
             }
             item {
-                SelectorField(stringResource(R.string.field_product), product?.let { "${it.canonicalCode} · ${it.boxPrefix}" }, { picker = "product" }, required = true,
-                    error = errors["product"]?.let { stringResource(R.string.inbound_err_product) })
+                SelectorField(stringResource(R.string.field_product), product?.canonicalCode, { picker = "product" }, required = true,
+                    error = errors["product"]?.let { stringResource(R.string.inbound_err_product) }, trailingIcon = SanovaIcons.QrScan,
+                    onTrailingClick = { vm.scanField = "product"; nav.navigate(Routes.scan(ScanPurpose.PRODUCT.name)) },
+                    trailingDescription = stringResource(R.string.cd_scan_product))
             }
             item {
-                OutlinedButton(onClick = { vm.scanField = "firstBox"; nav.navigate(Routes.scan(ScanPurpose.NEW_BOX.name)) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Icon(Icons.Filled.QrCodeScanner, contentDescription = null)
-                    Text("  " + stringResource(R.string.inbound_scan_first_label))
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     DateInput(stringResource(R.string.field_received_date), f.receivedDate, { d -> vm.update { it.copy(receivedDate = d, receivedFromLabel = false) } },
                         Modifier.weight(1f), required = true, maxDate = vm.today, error = errors["receivedDate"]?.let { stringResource(R.string.inbound_err_received) })
                     DateInput(stringResource(R.string.field_shelved_date), f.shelvedDate, { d -> vm.update { it.copy(shelvedDate = d) } }, Modifier.weight(1f), required = true,
                         maxDate = vm.today, minDate = f.receivedDate, error = errors["shelvedDate"]?.let { stringResource(R.string.inbound_err_shelved) })
                 }
-                if (f.receivedFromLabel) Text(stringResource(R.string.inbound_received_from_label), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item { TextInput(stringResource(R.string.field_batch_code), f.externalBatchCode, { v -> vm.update { it.copy(externalBatchCode = v.take(64)) } },
-                supporting = stringResource(R.string.field_batch_code_hint)) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     NumberInput(stringResource(R.string.field_box_count), f.boxCount, { v -> vm.update { it.copy(boxCount = v) } }, Modifier.weight(1f), required = true,
-                        error = errors["boxCount"]?.let { errorText(it) })
+                        error = errors["boxCount"]?.let { if (f.boxCount.isBlank()) stringResource(R.string.inbound_err_box_count) else errorText(it) })
                     TextInput(stringResource(R.string.field_first_box), f.firstBoxCode, { v -> vm.update { it.copy(firstBoxCode = v.uppercase().take(16)) } }, Modifier.weight(1f),
-                        required = true, error = errors["firstBoxCode"]?.let { code -> errorText(code, mapOf("code" to (preview.conflicts.firstOrNull() ?: f.firstBoxCode),
-                            "expectedPrefix" to (product?.boxPrefix ?: ""))) },
+                        required = true, error = errors["firstBoxCode"]?.let { code ->
+                            if (f.firstBoxCode.isBlank()) stringResource(R.string.inbound_err_first_box)
+                            else errorText(code, mapOf("code" to (preview.conflicts.firstOrNull() ?: f.firstBoxCode), "expectedPrefix" to (product?.boxPrefix ?: "")))
+                        },
+                        trailingPadding = 0.dp,
                         trailing = {
-                            IconButton(onClick = { vm.scanField = "firstBox"; nav.navigate(Routes.scan(ScanPurpose.NEW_BOX.name)) }) {
-                                Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.cd_scan_box))
+                            IconButton(onClick = { vm.scanField = "firstBox"; nav.navigate(Routes.scan(ScanPurpose.NEW_BOX.name)) }, modifier = Modifier.size(48.dp)) {
+                                Icon(SanovaIcons.QrScan, contentDescription = stringResource(R.string.cd_scan_box), tint = SanovaColors.OnSurface)
                             }
                         })
                 }
             }
             item {
-                val last = (preview.range as? com.sanova.wms.core.domain.RangeResult.Ok)?.last?.value ?: ""
-                TextInput(stringResource(R.string.field_last_box), last, {}, readOnly = true, supporting = stringResource(R.string.field_last_box_hint))
+                val last = (preview.range as? RangeResult.Ok)?.last?.value ?: ""
+                TextInput(stringResource(R.string.field_last_box), last, {}, readOnly = true)
             }
+            item { PreviewCard(preview) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     SelectorField(stringResource(R.string.field_shelf), shelves.firstOrNull { it.id == f.shelfId }?.code, { picker = "shelf" }, Modifier.weight(1f), required = true,
                         error = if (errors["location"] != null && f.shelfId == null) stringResource(R.string.err_location_required) else null)
-                    SelectorField(stringResource(R.string.field_tier), locations.firstOrNull { it.id == f.locationId }?.tierName, { picker = "tier" }, Modifier.weight(1f),
-                        required = true, enabled = f.shelfId != null,
-                        error = errors["location"]?.let { code -> errorText(code, mapOf("location" to (locations.firstOrNull { it.id == f.locationId }?.code ?: ""),
-                            "free" to "${preview.freeSlots ?: 0}", "need" to f.boxCount)) },
-                        supporting = locations.firstOrNull { it.id == f.locationId }?.let { stringResource(R.string.location_free_slots, vm.freeSlots(it, projection)) })
+                    SelectorField(stringResource(R.string.field_tier),
+                        if (f.locationId == ALL_TIERS) stringResource(R.string.tier_all) else locations.firstOrNull { it.id == f.locationId }?.tierNumber(),
+                        { picker = "tier" }, Modifier.weight(1f), required = true, enabled = f.shelfId != null,
+                        error = errors["location"]?.let { code -> errorText(code, mapOf(
+                            "location" to (locations.firstOrNull { it.id == f.locationId }?.code ?: shelves.firstOrNull { it.id == f.shelfId }?.code ?: ""),
+                            "free" to "${preview.freeSlots ?: 0}", "need" to f.boxCount)) })
                 }
             }
             item {
                 NumberInput(stringResource(R.string.field_pack_size), f.packSize, { v -> vm.update { it.copy(packSize = v) } }, required = true,
-                    error = errors["packSize"]?.let { errorText(it) }, supporting = product?.let { stringResource(R.string.field_pack_default, it.defaultPackSize) })
+                    error = errors["packSize"]?.let { errorText(it) })
             }
-            item { PreviewCard(preview) }
+            item { TextInput(stringResource(R.string.field_batch_code), f.externalBatchCode, { v -> vm.update { it.copy(externalBatchCode = v.take(64)) } }) }
             item {
-                TextInput(stringResource(R.string.field_reason_inbound), vm.reason, { vm.updateReason(it) }, required = true, singleLine = false, minLines = 2,
-                    error = errors["reason"]?.let { stringResource(R.string.err_reason_required) })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    listOf(R.string.reason_supplier, R.string.reason_new_batch, R.string.reason_back_from_dept).forEach { id ->
-                        val text = stringResource(id)
-                        AssistChip(onClick = { vm.updateReason(text) }, label = { Text(text) })
-                    }
-                }
+                TextInput(stringResource(R.string.field_reason_inbound), vm.reason, { vm.updateReason(it) }, singleLine = false, minLines = 3)
             }
         }
     }
@@ -431,13 +489,23 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
         "product" -> SelectorSheet(stringResource(R.string.field_product), products.filter { it.active }.map {
             SelectorOption(it.id, it.canonicalCode, stringResource(R.string.product_codes, it.boxPrefix, it.shortCode), search = "${it.canonicalCode} ${it.shortCode} ${it.boxPrefix} ${it.name}")
         }, f.productId, { o -> products.firstOrNull { it.id == o.id }?.let(vm::selectProduct); picker = null }, { picker = null }, searchable = true)
-        "shelf" -> SelectorSheet(stringResource(R.string.field_shelf), shelves.filter { it.active }.map { s ->
-            val locs = locations.filter { it.shelfId == s.id && it.active }
-            SelectorOption(s.id, s.code, stringResource(R.string.shelf_free_summary, locs.size, locs.sumOf { vm.freeSlots(it, projection).coerceAtLeast(0) }))
-        }, f.shelfId, { o -> vm.update { it.copy(shelfId = o.id, locationId = if (it.shelfId == o.id) it.locationId else null) }; picker = null }, { picker = null })
+        "shelf" -> {
+            // Kệ còn ít chỗ hơn số box nhập (tính trên các tầng nhận được sản phẩm) thì không chọn được.
+            val count = f.boxCount.toIntOrNull()?.takeIf { it > 0 } ?: 1
+            SelectorSheet(stringResource(R.string.field_shelf), shelves.filter { it.active }.map { s ->
+                val tiers = vm.eligibleTiers(s.id, product, projection)
+                val free = tiers.sumOf { it.free }
+                SelectorOption(s.id, s.code, stringResource(R.string.shelf_free_summary, tiers.size, free), enabled = free >= count,
+                    reason = if (free < count) stringResource(R.string.location_not_enough, free) else null)
+            }, f.shelfId, { o -> vm.update { it.copy(shelfId = o.id, locationId = if (it.shelfId == o.id) it.locationId else null) }; picker = null },
+                { picker = null })
+        }
         "tier" -> {
-            val count = f.boxCount.toIntOrNull() ?: 1
-            SelectorSheet(stringResource(R.string.field_tier), locations.filter { it.shelfId == f.shelfId }.map { l ->
+            val count = f.boxCount.toIntOrNull()?.takeIf { it > 0 } ?: 1
+            val allFree = vm.eligibleTiers(f.shelfId, product, projection).sumOf { it.free }
+            val all = SelectorOption(ALL_TIERS, stringResource(R.string.tier_all), stringResource(R.string.tier_all_hint, allFree), enabled = allFree >= count,
+                reason = if (allFree < count) stringResource(R.string.location_not_enough, allFree) else null)
+            SelectorSheet(stringResource(R.string.field_tier), listOf(all) + locations.filter { it.shelfId == f.shelfId }.map { l ->
                 val free = vm.freeSlots(l, projection)
                 val allowed = l.allowedProductIds.isBlank() || product == null || product.id in l.allowedProductIds.split(',')
                 val reason = when {
@@ -451,25 +519,30 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
         }
     }
     if (leaving) UnsavedChangesDialog(onKeepEditing = { leaving = false },
-        onSaveDraft = { leaving = false; scope.launch { vm.persist(); nav.popBackStack() } },
+        onSaveDraft = { leaving = false; scope.launch { vm.persist(); nav.navigate(Routes.draftSaved(vm.localId)) { popUpTo(Routes.HOME) } } },
         onDiscard = { leaving = false; vm.discard { nav.popBackStack() } })
 }
 
+/** Ô "Tầng" hiển thị số tầng như mockup ("1"), lấy từ tên tầng "Tầng 1"; không tách được thì giữ tên. */
+private fun LocationEntity.tierNumber(): String = Regex("\\d+").find(tierName)?.value ?: tierName
+
+/** M036: thẻ "Kiểm tra trước khi sinh" — dải mã dự kiến, số dòng sẽ tạo, tổng dự kiến. */
 @Composable
 private fun PreviewCard(p: GroupPreview) {
     SanovaCard {
-        Text(stringResource(R.string.inbound_preview_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.inbound_preview_title), style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+        Spacer(Modifier.height(Spacing.xs))
         val ok = p.range as? RangeResult.Ok
         KeyValue(stringResource(R.string.inbound_preview_range), ok?.let { "${it.first.value} → ${it.last.value}" } ?: "—")
-        KeyValue(stringResource(R.string.inbound_preview_lines), ok?.let { boxText(it.codes.size) } ?: "—")
+        KeyValue(stringResource(R.string.inbound_preview_lines), ok?.let { stringResource(R.string.inbound_preview_lines_value, it.codes.size) } ?: "—")
         KeyValue(stringResource(R.string.inbound_preview_total), if (ok != null && p.totalPcs > 0) pcsText(p.totalPcs) else "—")
-        KeyValue(stringResource(R.string.inbound_preview_slots), ok?.let { stringResource(R.string.inbound_preview_slots_value, it.codes.size, p.freeSlots?.toString() ?: "—") } ?: "—")
-        if (p.conflicts.isNotEmpty()) Text(stringResource(R.string.inbound_preview_conflicts, p.conflicts.joinToString(", ")),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        Text(stringResource(R.string.inbound_preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/**
+ * M040/M041: chỉ báo bước 2, thẻ thông tin nhóm, "Chi tiết từng box"; nhấn giữ một box để chọn (M041) rồi "Xóa dòng hàng lẻ";
+ * chạm box để ghi chú (D01); "Thêm nhóm hàng", "Thêm dòng hàng lẻ"; nút "Sửa thông tin" + "Lưu phiếu nhập".
+ */
 @Composable
 fun InboundReviewScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()) {
     val lines by vm.lines.collectAsState()
@@ -477,69 +550,75 @@ fun InboundReviewScreen(nav: NavController, vm: InboundViewModel = hiltViewModel
     val products by vm.products.collectAsState()
     val locations by vm.locations.collectAsState()
     val selected = remember { mutableStateListOf<String>() }
-    var looseOpen by rememberSaveable { mutableStateOf(false) }
-    var editLine by remember { mutableStateOf<ReceiptLineEntity?>(null) }
+    var noteLine by remember { mutableStateOf<ReceiptLineEntity?>(null) }
     ScreenScaffold(stringResource(R.string.inbound_review_title), onBack = { nav.popBackStack() }, bottomBar = {
         BottomActions(stringResource(R.string.inbound_save), {
             vm.complete { nav.navigate(Routes.saved(vm.localId)) { popUpTo(Routes.HOME) } }
         }, primaryEnabled = lines.isNotEmpty(), secondaryText = stringResource(R.string.common_edit_info), onSecondary = { nav.popBackStack() })
     }) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = 10.dp) {
             item { StepIndicator(listOf(stringResource(R.string.step_info), stringResource(R.string.step_review)), 1) }
             if (vm.issues.isNotEmpty()) item {
                 Banner(BannerKind.ERROR, stringResource(R.string.review_fix_title), vm.issues.map { "• " + issueText(it, lines) }.joinToString("\n"))
             }
-            // Tóm tắt theo nhóm và tổng phiếu (không giữ một nhãn sản phẩm duy nhất khi có nhiều nhóm).
             groups.filter { it.generated }.forEach { g ->
                 item {
                     val gl = lines.filter { it.groupId == g.groupId }
-                    val p = products.firstOrNull { it.id == g.productId }
-                    SanovaCard {
-                        Row {
-                            Column(Modifier.weight(1f)) {
-                                Text("${p?.canonicalCode ?: "?"} · ${locations.firstOrNull { it.id == g.locationId }?.code ?: ""}", style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.inbound_group_dates, Fmt.date(g.receivedDate), Fmt.date(g.shelvedDate)), style = MaterialTheme.typography.bodySmall)
-                                Text("${boxText(gl.size)} · ${pcsText(gl.sumOf { it.actualPcs })}", style = MaterialTheme.typography.bodyMedium)
-                            }
-                            IconButton(onClick = { vm.editGroup(g.groupId); nav.popBackStack() }) {
-                                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.inbound_edit_group))
-                            }
-                            IconButton(onClick = { vm.deleteGroup(g.groupId) }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.inbound_delete_group)) }
-                        }
+                    val loc = locations.firstOrNull { it.id == g.locationId }
+                    // Chạm thẻ nhóm để sửa thông tin nhóm đó (không thêm nút ngoài mockup).
+                    SanovaCard(onClick = { vm.editGroup(g.groupId); nav.popBackStack() }, contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = 10.dp)) {
+                        KeyValue(stringResource(R.string.field_product), products.firstOrNull { it.id == g.productId }?.canonicalCode ?: "—")
+                        val placed = if (g.locationId == ALL_TIERS) gl.mapNotNull { l -> locations.firstOrNull { it.id == l.destLocationId } }.distinct() else emptyList()
+                        KeyValue(stringResource(R.string.inbound_field_location),
+                            if (placed.isNotEmpty()) "${placed.first().shelfCode} / ${placed.joinToString(", ") { it.tierName }}"
+                            else loc?.let { "${it.shelfCode} / ${it.tierName}" } ?: "—")
+                        KeyValue(stringResource(R.string.field_received_date), Fmt.date(g.receivedDate))
+                        KeyValue(stringResource(R.string.field_shelved_date), Fmt.date(g.shelvedDate))
+                        KeyValue(stringResource(R.string.inbound_field_box_count), "${gl.size}")
+                        KeyValue(stringResource(R.string.receipt_field_total), pcsText(gl.sumOf { it.actualPcs }))
                     }
                 }
             }
-            item {
-                SanovaCard {
-                    KeyValue(stringResource(R.string.inbound_total_receipt), "${boxText(lines.size)} · ${pcsText(lines.sumOf { it.actualPcs })}", emphasis = true)
-                    KeyValue(stringResource(R.string.inbound_total_slots), stringResource(R.string.unit_slots, lines.size))
-                }
-            }
-            item { SectionTitle(stringResource(R.string.receipt_lines_title)) }
+            item { SectionTitle(stringResource(R.string.receipt_lines_title), Modifier.padding(top = Spacing.md)) }
             items(lines.size, key = { lines[it].lineId }) { i ->
                 val l = lines[i]
-                BoxRow(l.boxCode, l.productCode, l.actualPcs, l.destLocationCode, receivedDate = l.receivedDate,
-                    note = listOfNotNull(if (l.actualPcs != l.packSize) stringResource(R.string.line_partial, l.packSize) else null, l.note).joinToString(" · ").ifEmpty { null },
-                    selected = l.lineId in selected, onToggle = { if (l.lineId in selected) selected.remove(l.lineId) else selected.add(l.lineId) },
-                    trailing = { androidx.compose.material3.TextButton(onClick = { editLine = l }) { Text(stringResource(R.string.common_edit)) } })
+                val selecting = selected.isNotEmpty()
+                BoxRow(l.boxCode, l.productCode, l.actualPcs, l.destLocationCode?.let { code -> locations.firstOrNull { it.code == code }?.let { "${it.shelfCode} / ${it.tierName}" } ?: code },
+                    note = l.note,
+                    selected = if (selecting) l.lineId in selected else null,
+                    onToggle = if (selecting) ({ if (l.lineId in selected) selected.remove(l.lineId) else selected.add(l.lineId) }) else null,
+                    onClick = if (selecting) null else ({ noteLine = l }),
+                    onLongClick = if (selecting) null else ({ selected.add(l.lineId); Unit }))
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (selected.isNotEmpty()) OutlinedButton(onClick = { vm.deleteLines(selected.toList()); selected.clear() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.inbound_delete_selected, selected.size))
+                Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    if (selected.isNotEmpty()) ActionRowButton(SanovaIcons.Trash, stringResource(R.string.inbound_delete_loose)) {
+                        vm.deleteLines(selected.toList()); selected.clear()
                     }
-                    OutlinedButton(onClick = { vm.newGroup(); nav.popBackStack() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.inbound_add_group))
-                    }
-                    OutlinedButton(onClick = { looseOpen = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.inbound_add_loose))
-                    }
+                    ActionRowButton(SanovaIcons.Plus, stringResource(R.string.inbound_add_group)) { vm.newGroup(); nav.popBackStack() }
+                    ActionRowButton(SanovaIcons.Plus, stringResource(R.string.inbound_add_loose)) { nav.navigate(Routes.inboundLoose(vm.localId)) }
                 }
             }
         }
     }
-    if (looseOpen) LooseLineSheet(vm, onDismiss = { looseOpen = false })
-    editLine?.let { l -> LineEditSheet(l, onSave = { pcs, note -> vm.updateLine(l.lineId, pcs, note); editLine = null }, onDismiss = { editLine = null }) }
+    noteLine?.let { l -> BoxNoteDialog(l, onSave = { note -> vm.updateLine(l.lineId, l.actualPcs, note); noteLine = null }, onDismiss = { noteLine = null }) }
+}
+
+/** Nút hành động viền (M040): icon teal + chữ Bold 14 căn trái, cao 56. */
+@Composable
+private fun ActionRowButton(icon: ImageVector, text: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, SanovaColors.Outline),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = SanovaColors.Surface, contentColor = SanovaColors.Primary),
+        contentPadding = PaddingValues(horizontal = Spacing.lg),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(Spacing.md))
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+    }
 }
 
 @Composable
@@ -549,56 +628,56 @@ fun issueText(i: Issue, lines: List<ReceiptLineEntity>): String {
     return if (box != null && !text.contains(box)) "$box: $text" else text
 }
 
-/** M042: dòng hàng lẻ là một container riêng, có PCS thực tế (ô số, không phải dropdown). */
+/** M042: dòng hàng lẻ là một container riêng: Sản phẩm (chỉ đọc), PCS thực nhận (chọn), Mã box tham chiếu; nút "Thêm dòng". */
 @Composable
-private fun LooseLineSheet(vm: InboundViewModel, onDismiss: () -> Unit) {
+fun InboundLooseScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()) {
     var code by rememberSaveable { mutableStateOf("") }
-    var pcs by rememberSaveable { mutableStateOf("") }
-    var note by rememberSaveable { mutableStateOf("") }
+    var pcs by rememberSaveable { mutableStateOf<Int?>(null) }
+    var pickPcs by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val group = vm.groups.value.lastOrNull { it.generated }
-    val product = vm.products.value.firstOrNull { it.id == group?.productId }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(stringResource(R.string.inbound_loose_title), style = MaterialTheme.typography.titleLarge)
-            TextInput(stringResource(R.string.field_product), product?.canonicalCode ?: "—", {}, readOnly = true)
-            NumberInput(stringResource(R.string.field_actual_pcs), pcs, { pcs = it }, required = true,
-                supporting = stringResource(R.string.field_pack_value, group?.packSize ?: product?.defaultPackSize ?: 0))
-            TextInput(stringResource(R.string.field_box_code_new), code, { code = it.uppercase().take(16) }, required = true)
-            TextInput(stringResource(R.string.field_line_note), note, { note = it.take(500) }, singleLine = false, supporting = stringResource(R.string.field_line_note_hint))
-            error?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            Button(onClick = { vm.addLoose(code, pcs.toIntOrNull() ?: 0, note, { error = it }, onDismiss) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(stringResource(R.string.inbound_loose_add))
+    val groups by vm.groups.collectAsState()
+    val products by vm.products.collectAsState()
+    val group = groups.lastOrNull { it.generated }
+    val product = products.firstOrNull { it.id == group?.productId }
+    val pack = group?.packSize ?: product?.defaultPackSize ?: 0
+    ScreenScaffold(stringResource(R.string.inbound_loose_title), onBack = { nav.popBackStack() }, bottomBar = {
+        BottomActions(stringResource(R.string.inbound_loose_add), {
+            vm.addLoose(code, pcs ?: 0, "", { error = it }) { nav.popBackStack() }
+        }, primaryEnabled = pcs != null && code.isNotBlank())
+    }) { padding ->
+        PageColumn(padding, spacing = Spacing.lg) {
+            item { TextInput(stringResource(R.string.field_product), product?.canonicalCode ?: "—", {}, required = true, readOnly = true) }
+            item {
+                SelectorField(stringResource(R.string.field_actual_pcs), pcs?.toString(), { pickPcs = true }, required = true,
+                    error = error?.takeIf { it == "INVALID_QUANTITY" || it == "PCS_EXCEEDS_PACK_SIZE" }?.let { errorText(it) })
+            }
+            item {
+                TextInput(stringResource(R.string.field_box_code_new), code, { code = it.uppercase().take(16); error = null }, required = true,
+                    error = error?.takeIf { it != "INVALID_QUANTITY" && it != "PCS_EXCEEDS_PACK_SIZE" }?.let { errorText(it) })
             }
         }
     }
+    if (pickPcs) SelectorSheet(stringResource(R.string.field_actual_pcs), (1..pack.coerceAtLeast(1)).map { SelectorOption("$it", "$it") },
+        pcs?.toString(), { o -> pcs = o.id.toInt(); error = null; pickPcs = false }, { pickPcs = false }, searchable = false)
 }
 
-/** D01: ghi chú box chỉ là ghi chú; PCS đủ điều kiện nhập do nhân viên nhập/xác nhận ở trường actualPcs. */
+/** D01 "Ghi chú box": thẻ Mã box / Sản phẩm / Tình trạng, ô "Ghi nhận hỏng", nút "Hủy" + "Lưu ghi chú". */
 @Composable
-private fun LineEditSheet(line: ReceiptLineEntity, onSave: (Int, String) -> Unit, onDismiss: () -> Unit) {
-    var pcs by rememberSaveable { mutableStateOf(line.actualPcs.toString()) }
+private fun BoxNoteDialog(line: ReceiptLineEntity, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var note by rememberSaveable { mutableStateOf(line.note ?: "") }
-    val value = pcs.toIntOrNull()
-    val error = when {
-        value == null || value <= 0 -> stringResource(R.string.err_invalid_quantity)
-        value > line.packSize -> stringResource(R.string.err_pcs_exceeds_pack)
-        else -> null
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text(stringResource(R.string.line_edit_title, line.boxCode), style = MaterialTheme.typography.titleLarge)
+    SanovaDialog(onDismiss, stringResource(R.string.box_note_title)) {
+        Spacer(Modifier.height(Spacing.lg))
+        InfoCard {
+            KeyValue(stringResource(R.string.manual_box_code), line.boxCode)
             KeyValue(stringResource(R.string.field_product), line.productCode)
-            KeyValue(stringResource(R.string.field_pack_size), stringResource(R.string.unit_pcs_per_box, line.packSize))
-            NumberInput(stringResource(R.string.field_actual_pcs), pcs, { pcs = it }, required = true, error = error)
-            TextInput(stringResource(R.string.field_line_note), note, { note = it.take(500) }, singleLine = false, minLines = 2,
-                supporting = stringResource(R.string.field_line_note_hint))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.common_cancel)) }
-                Button(onClick = { onSave(value ?: line.actualPcs, note) }, enabled = error == null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.common_save))
-                }
-            }
+            KeyValue(stringResource(R.string.box_note_condition), stringResource(if (line.note.isNullOrBlank()) R.string.box_note_normal else R.string.box_note_damaged))
+        }
+        Spacer(Modifier.height(Spacing.lg))
+        TextInput(stringResource(R.string.box_note_field), note, { note = it.take(500) }, singleLine = false, minLines = 3)
+        Spacer(Modifier.height(Spacing.xl))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            SecondaryButton(stringResource(R.string.common_cancel), onDismiss, Modifier.weight(1f))
+            PrimaryButton(stringResource(R.string.box_note_save), { onSave(note) }, Modifier.weight(1f))
         }
     }
 }

@@ -20,26 +20,23 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FlashOff
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.NoPhotography
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,7 +50,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -87,15 +88,19 @@ import com.sanova.wms.ui.components.Banner
 import com.sanova.wms.ui.components.BannerKind
 import com.sanova.wms.ui.components.BottomActions
 import com.sanova.wms.ui.components.BoxRow
-import com.sanova.wms.ui.components.EmptyState
 import com.sanova.wms.ui.components.Fmt
+import com.sanova.wms.ui.components.NoResults
 import com.sanova.wms.ui.components.PageColumn
+import com.sanova.wms.ui.components.ResultBanner
+import com.sanova.wms.ui.components.SanovaCard
+import com.sanova.wms.ui.components.ScentBoxIcon
 import com.sanova.wms.ui.components.ScreenScaffold
 import com.sanova.wms.ui.components.SelectorOption
 import com.sanova.wms.ui.components.SelectorSheet
 import com.sanova.wms.ui.components.TextInput
 import com.sanova.wms.ui.nav.SCAN_RESULT_KEY
 import com.sanova.wms.ui.theme.SanovaColors
+import com.sanova.wms.ui.theme.SanovaIcons
 import com.sanova.wms.ui.theme.Spacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.concurrent.Executors
@@ -160,8 +165,17 @@ class ScanViewModel @Inject constructor(savedState: SavedStateHandle, catalog: C
             ScanPurpose.PRODUCT -> when (r) {
                 is QrResult.Product -> productByName(r.productCode)?.let { ScanFeedback.Accepted(ScanHit(it.canonicalCode, it.id), R.string.scan_product_ok, it.canonicalCode) }
                     ?: ScanFeedback.Rejected(R.string.scan_product_unknown)
-                else -> r.boxCodeOrNull()?.let { code -> productByPrefix(code.prefix)?.let { ScanFeedback.Accepted(ScanHit(code.value, it.id), R.string.scan_product_ok, it.canonicalCode) } }
-                    ?: ScanFeedback.Rejected(R.string.scan_product_unknown)
+                // Nhãn box (mã thuần, nhãn cũ, QR box): sản phẩm suy từ tiền tố; giữ mã box và ngày trên nhãn để điền phiếu nhập.
+                else -> {
+                    val code = r.boxCodeOrNull() ?: return ScanFeedback.Rejected(R.string.scan_product_unknown)
+                    val product = productByPrefix(code.prefix) ?: return ScanFeedback.Rejected(R.string.scan_product_unknown)
+                    if (r is QrResult.LegacyLabel) {
+                        val byName = productByName(r.scentName)
+                        if (byName != null && byName.id != product.id) return ScanFeedback.Rejected(R.string.scan_label_conflict, code.value)
+                    }
+                    val date = (r as? QrResult.LegacyLabel)?.labelDate?.toString()
+                    ScanFeedback.Accepted(ScanHit(code.value, product.id, date), R.string.scan_product_ok, product.canonicalCode)
+                }
             }
             ScanPurpose.NEW_BOX -> {
                 val code = r.boxCodeOrNull() ?: return ScanFeedback.Rejected(R.string.scan_invalid)
@@ -207,6 +221,10 @@ class ScanViewModel @Inject constructor(savedState: SavedStateHandle, catalog: C
     fun locationsList(): List<LocationEntity> = locations.value
 }
 
+/**
+ * M026–M028, M037–M039, M082–M083: vùng camera tối bo 12 (chú thích trắng + bốn góc khung), kết quả nhận diện bên dưới;
+ * nút dưới "Nhập thủ công" + nút chính ("Dùng vị trí" / "Dùng mã box" / "Dùng n box"; "Quét lại" khi mã bị từ chối).
+ */
 @Composable
 fun ScanScreen(nav: NavController, vm: ScanViewModel = hiltViewModel()) {
     val context = LocalContext.current
@@ -214,92 +232,190 @@ fun ScanScreen(nav: NavController, vm: ScanViewModel = hiltViewModel()) {
     var asked by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; asked = true }
     LaunchedEffect(Unit) { if (!granted && !asked) launcher.launch(Manifest.permission.CAMERA) }
-    var torch by rememberSaveable { mutableStateOf(false) }
-    var hasFlash by remember { mutableStateOf<Boolean?>(null) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     val projection by vm.projection.collectAsState()
-    val online by vm.online.collectAsState()
+    val locations by vm.locations.collectAsState()
     val paused = !vm.multi && vm.accepted.isNotEmpty()
+    val rejected = vm.feedback is ScanFeedback.Rejected
+    val boxPurpose = vm.purpose != ScanPurpose.LOCATION && vm.purpose != ScanPurpose.PRODUCT
     val title = stringResource(when (vm.purpose) {
         ScanPurpose.LOCATION -> R.string.scan_title_location
         ScanPurpose.PRODUCT -> R.string.scan_title_product
         else -> if (vm.multi) R.string.scan_title_multi else R.string.scan_title_box
     })
+    // M053: box đã quét có thể bỏ chọn (vẫn nằm trong danh sách); chỉ box đang chọn được trả về.
+    val deselected = remember { mutableStateListOf<String>() }
+    val chosenHits = vm.accepted.filter { it.code !in deselected }
     val finish: () -> Unit = {
-        nav.previousBackStackEntry?.savedStateHandle?.set(SCAN_RESULT_KEY, ArrayList(vm.accepted.map { it.encode() }))
+        nav.previousBackStackEntry?.savedStateHandle?.set(SCAN_RESULT_KEY, ArrayList(chosenHits.map { it.encode() }))
         nav.popBackStack()
     }
+    val manual: () -> Unit = { nav.navigate(com.sanova.wms.ui.nav.Routes.manual(vm.purpose.name)) }
     ScreenScaffold(title, onBack = { nav.popBackStack() }, bottomBar = {
-        val count = vm.accepted.size
-        BottomActions(
-            primaryText = when {
-                vm.purpose == ScanPurpose.LOCATION -> stringResource(R.string.scan_use_location)
-                vm.multi -> stringResource(R.string.scan_use_n_boxes, count)
-                else -> stringResource(R.string.scan_use_code)
-            },
-            onPrimary = finish, primaryEnabled = count > 0,
-            secondaryText = if (paused) stringResource(R.string.scan_again) else stringResource(R.string.scan_manual),
-            onSecondary = { if (paused) { vm.accepted.clear(); vm.feedback = null } else nav.navigate(com.sanova.wms.ui.nav.Routes.manual(vm.purpose.name)) },
-        )
+        val count = chosenHits.size
+        when {
+            !granted -> BottomActions(stringResource(R.string.scan_open_settings), onPrimary = { openAppSettings(context) },
+                secondaryText = stringResource(R.string.scan_enter_code), onSecondary = manual)
+            rejected && vm.accepted.isEmpty() -> BottomActions(stringResource(R.string.scan_again), onPrimary = { vm.feedback = null },
+                secondaryText = stringResource(R.string.scan_manual), onSecondary = manual, secondaryWeight = 0.7f)
+            else -> BottomActions(
+                primaryText = when {
+                    vm.purpose == ScanPurpose.LOCATION -> stringResource(R.string.scan_use_location)
+                    vm.multi -> stringResource(R.string.scan_use_n_boxes, count)
+                    vm.purpose == ScanPurpose.NEW_BOX -> stringResource(R.string.scan_use_box)
+                    else -> stringResource(R.string.scan_use_code)
+                },
+                onPrimary = finish, primaryEnabled = count > 0,
+                secondaryText = stringResource(R.string.scan_manual), onSecondary = manual, secondaryWeight = 0.7f,
+            )
+        }
     }) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.lg) {
             item {
-                if (!granted) {
-                    Column(Modifier.fillMaxWidth().background(SanovaColors.SecondaryContainer, RoundedCornerShape(12.dp)).padding(Spacing.lg)) {
-                        Icon(Icons.Filled.NoPhotography, contentDescription = null, tint = SanovaColors.OnSurface)
-                        Text(stringResource(R.string.scan_no_permission_title), style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.scan_no_permission_message), style = MaterialTheme.typography.bodyMedium)
-                        Row {
-                            TextButton(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text(stringResource(R.string.scan_grant)) }
-                            TextButton(onClick = { openAppSettings(context) }) { Text(stringResource(R.string.scan_open_settings)) }
-                        }
-                    }
-                } else if (cameraError != null) {
-                    Banner(BannerKind.ERROR, stringResource(R.string.scan_camera_error), stringResource(R.string.scan_camera_error_hint))
-                } else {
-                    Box(Modifier.fillMaxWidth().height(240.dp).background(SanovaColors.Header, RoundedCornerShape(12.dp))) {
-                        CameraScanner(Modifier.fillMaxSize(), paused = paused, torchOn = torch, onTorch = { hasFlash = it }, onError = { cameraError = it }) { raw ->
+                when {
+                    !granted -> NoResults(stringResource(R.string.scan_no_permission_title), stringResource(R.string.scan_no_permission_message),
+                        icon = SanovaIcons.QrScan)
+                    cameraError != null -> Banner(BannerKind.ERROR, stringResource(R.string.scan_camera_error), stringResource(R.string.scan_camera_error_hint))
+                    else -> ScanViewport(
+                        caption = if (paused) null else stringResource(when {
+                            vm.multi -> R.string.scan_hint_multi
+                            vm.purpose == ScanPurpose.LOCATION -> R.string.scan_hint_location
+                            boxPurpose -> R.string.scan_hint_box
+                            else -> R.string.scan_hint_single
+                        }),
+                        // Đã nhận một mã (quét đơn): chạm vào vùng camera để quét mã khác.
+                        onTap = if (paused) ({ vm.accepted.clear(); vm.feedback = null }) else null,
+                    ) {
+                        CameraScanner(Modifier.fillMaxSize(), paused = paused, torchOn = false, onTorch = {}, onError = { cameraError = it }) { raw ->
                             if (vm.onCode(raw)) vibrate(context)
-                        }
-                        Text(stringResource(if (vm.multi) R.string.scan_hint_multi else R.string.scan_hint_single), color = Color.White,
-                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.TopStart).background(Color(0x99173542)).padding(Spacing.sm))
-                        Box(Modifier.align(Alignment.BottomEnd).padding(Spacing.sm)) {
-                            if (hasFlash == false) Text(stringResource(R.string.scan_no_flash), color = Color.White, style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.background(Color(0x99173542)).padding(Spacing.xs))
-                            else IconButton(onClick = { torch = !torch }, modifier = Modifier.background(Color(0x99173542), RoundedCornerShape(24.dp))) {
-                                Icon(if (torch) Icons.Filled.FlashOff else Icons.Filled.FlashOn, tint = Color.White,
-                                    contentDescription = stringResource(if (torch) R.string.scan_torch_off else R.string.scan_torch_on))
-                            }
                         }
                     }
                 }
             }
-            vm.feedback?.let { f ->
+            if (granted) vm.feedback?.let { f ->
                 item {
                     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         when (f) {
-                            is ScanFeedback.Accepted -> Banner(BannerKind.SUCCESS, stringResource(f.message, f.detail ?: ""),
-                                if (vm.purpose == ScanPurpose.NEW_BOX && !online) stringResource(R.string.scan_new_box_offline) else null)
-                            is ScanFeedback.Rejected -> Banner(BannerKind.WARNING, stringResource(f.message, f.arg))
+                            is ScanFeedback.Accepted -> AcceptedResult(vm, f, projection, locations)
+                            is ScanFeedback.Rejected -> RejectedResult(f)
                         }
                     }
                 }
             }
-            if (vm.accepted.isEmpty() && vm.feedback == null) item {
-                EmptyState(Icons.Filled.QrCodeScanner, stringResource(R.string.scan_waiting), null)
-            }
-            if (vm.purpose != ScanPurpose.LOCATION && vm.purpose != ScanPurpose.PRODUCT) {
+            if (vm.multi && vm.accepted.isNotEmpty()) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.scan_selected_n, chosenHits.size), style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface,
+                            modifier = Modifier.weight(1f))
+                        if (deselected.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { deselected.clear() }) {
+                            Text(stringResource(R.string.scan_select_all), style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant)
+                        }
+                    }
+                }
                 items(vm.accepted.size) { i ->
                     val hit = vm.accepted[i]
                     val pb = projection?.byCode(hit.code)
                     BoxRow(hit.code, pb?.box?.productCode ?: vm.products.value.firstOrNull { it.id == hit.productId }?.canonicalCode ?: "",
-                        pb?.box?.onShelfPcs ?: 0, pb?.box?.locationId?.let { id -> vm.locationsList().firstOrNull { it.id == id }?.code },
-                        receivedDate = pb?.box?.receivedDate ?: hit.labelDate,
-                        note = if (pb == null) stringResource(R.string.scan_new_box_note) else null,
-                        selected = if (vm.multi) true else null, onToggle = if (vm.multi) ({ vm.accepted.removeAt(i); Unit }) else null)
+                        pb?.box?.onShelfPcs ?: 0, pb?.box?.locationId?.let { id -> locations.firstOrNull { it.id == id }?.let { l -> "${l.shelfCode} / ${l.tierName}" } },
+                        receivedDate = pb?.box?.receivedDate ?: hit.labelDate, shelvedDate = pb?.box?.shelvedDate,
+                        selected = hit.code !in deselected, onToggle = { if (hit.code in deselected) deselected.remove(hit.code) else deselected.add(hit.code) })
                 }
             }
         }
+    }
+}
+
+/** Vùng camera (M026): nền #173542 bo 12, cao 240; chú thích R14 trắng góc trên trái; bốn góc khung trắng nét 3 quanh ô 112 dp. */
+@Composable
+private fun ScanViewport(caption: String?, onTap: (() -> Unit)?, preview: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        Modifier.fillMaxWidth().height(240.dp).clip(shape).background(SanovaColors.Header)
+            .then(if (onTap != null) Modifier.clickable(onClick = onTap) else Modifier),
+    ) {
+        preview()
+        if (caption != null) Text(caption, color = Color.White, style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = Spacing.lg, top = 14.dp, end = Spacing.lg))
+        Canvas(Modifier.align(Alignment.Center).size(112.dp)) {
+            val arm = 22.dp.toPx()
+            val s = Stroke(width = 3.dp.toPx())
+            val w = size.width
+            val h = size.height
+            listOf(
+                listOf(Offset(0f, arm), Offset(0f, 0f), Offset(arm, 0f)),
+                listOf(Offset(w - arm, 0f), Offset(w, 0f), Offset(w, arm)),
+                listOf(Offset(0f, h - arm), Offset(0f, h), Offset(arm, h)),
+                listOf(Offset(w - arm, h), Offset(w, h), Offset(w, h - arm)),
+            ).forEach { pts ->
+                drawPath(Path().apply { moveTo(pts[0].x, pts[0].y); lineTo(pts[1].x, pts[1].y); lineTo(pts[2].x, pts[2].y) }, Color.White, style = s)
+            }
+        }
+    }
+}
+
+/** Mã hợp lệ: vị trí (M028), box có sẵn (M027), box mới (M037, thẻ box), sản phẩm. */
+@Composable
+private fun AcceptedResult(vm: ScanViewModel, f: ScanFeedback.Accepted, projection: Projection?, locations: List<LocationEntity>) {
+    val hit = f.hit
+    when (vm.purpose) {
+        ScanPurpose.LOCATION -> {
+            val l = locations.firstOrNull { it.id == hit.locationId }
+            ResultBanner(SanovaIcons.MapPin, stringResource(R.string.scan_location_recognized), listOfNotNull(
+                l?.let { stringResource(R.string.scan_location_shelf_tier, it.shelfCode, it.tierName) },
+                "${stringResource(R.string.scan_location_code_label)}  ${hit.code}",
+                l?.let { loc -> projection?.let { "${stringResource(R.string.scan_free_label)}  ${stringResource(R.string.scan_free_value, it.free(loc))}" } },
+            ))
+        }
+        ScanPurpose.PRODUCT -> {
+            val product = vm.products.value.firstOrNull { it.id == hit.productId }?.canonicalCode
+            // Quét nhãn box ở ô Sản phẩm: hiện đủ mã box, tên sản phẩm và ngày nhập lô như thẻ box M037.
+            if (product != null && BoxCode.parseOrNull(hit.code) != null) ScannedBoxCard(hit, product)
+            else ResultBanner(SanovaIcons.CheckCircle, stringResource(R.string.scan_product_recognized), listOf(product ?: hit.code))
+        }
+        ScanPurpose.NEW_BOX -> if (!vm.multi) {
+            ScannedBoxCard(hit, vm.products.value.firstOrNull { it.id == hit.productId }?.canonicalCode ?: "")
+        }
+        else -> if (!vm.multi) {
+            val pb = projection?.byCode(hit.code)
+            ResultBanner(SanovaIcons.CheckCircle, stringResource(R.string.scan_box_recognized), listOfNotNull(
+                pb?.let { "${hit.code} · ${it.box.productCode}" } ?: hit.code,
+                pb?.box?.receivedDate?.let { "${stringResource(R.string.scan_received_label)}  ${Fmt.date(it)}" },
+            ))
+        }
+    }
+}
+
+/** Thẻ box vừa quét (M037): icon mùi, mã box (Bold 16), tên sản phẩm, "Lô dd/MM/yyyy" khi nhãn có ngày nhập lô. */
+@Composable
+private fun ScannedBoxCard(hit: ScanHit, product: String) {
+    SanovaCard(contentPadding = PaddingValues(Spacing.lg)) {
+        Row(verticalAlignment = Alignment.Top) {
+            ScentBoxIcon(product)
+            Spacer(Modifier.width(Spacing.md))
+            Column {
+                Text(hit.code, style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+                Text(product, style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant)
+                hit.labelDate?.let {
+                    Spacer(Modifier.height(Spacing.sm))
+                    Text(stringResource(R.string.scan_batch_line, Fmt.date(it)), style = MaterialTheme.typography.bodyMedium,
+                        color = SanovaColors.OnSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** Mã bị từ chối: khung xám; "chưa có trên thiết bị" dùng icon kính lúp (M039), còn lại icon cảnh báo (M082). */
+@Composable
+private fun RejectedResult(f: ScanFeedback.Rejected) {
+    when (f.message) {
+        R.string.scan_not_in_cache -> ResultBanner(SanovaIcons.Search, stringResource(R.string.scan_not_in_cache), listOf(stringResource(R.string.scan_not_in_cache_hint)),
+            success = false)
+        R.string.scan_wrong_type_box -> ResultBanner(SanovaIcons.Warning, stringResource(R.string.scan_wrong_type_box), listOf(stringResource(R.string.scan_wrong_type_box_hint)),
+            success = false)
+        R.string.scan_wrong_type_location -> ResultBanner(SanovaIcons.Warning, stringResource(R.string.scan_wrong_type_location),
+            listOf(stringResource(R.string.scan_wrong_type_location_hint)), success = false)
+        else -> ResultBanner(SanovaIcons.Warning, stringResource(f.message, f.arg), emptyList(), success = false)
     }
 }
 
@@ -389,8 +505,9 @@ fun ManualCodeScreen(nav: NavController, vm: ScanViewModel = hiltViewModel()) {
         nav.previousBackStackEntry?.savedStateHandle?.set(SCAN_RESULT_KEY, arrayListOf(hit.encode()))
         nav.popBackStack()
     }
-    ScreenScaffold(stringResource(R.string.manual_title), onBack = { nav.popBackStack() }, bottomBar = {
-        if (vm.purpose != ScanPurpose.LOCATION && vm.purpose != ScanPurpose.PRODUCT) BottomActions(stringResource(R.string.scan_use_code), {
+    val boxPurpose = vm.purpose != ScanPurpose.LOCATION && vm.purpose != ScanPurpose.PRODUCT
+    ScreenScaffold(stringResource(if (boxPurpose) R.string.manual_title_box else R.string.manual_title), onBack = { nav.popBackStack() }, bottomBar = {
+        if (boxPurpose) BottomActions(stringResource(R.string.manual_use), {
             if (vm.onCode(BoxCode.normalizeRaw(value))) done(vm.accepted.last())
         }, primaryEnabled = value.isNotBlank())
     }) { padding ->

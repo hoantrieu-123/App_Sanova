@@ -62,6 +62,7 @@ fun errorText(code: String?, params: Map<String, String> = emptyMap(), fallback:
         "CODE_EXISTS" -> stringResource(R.string.err_code_exists)
         "CAPACITY_BELOW_OCCUPANCY" -> stringResource(R.string.err_capacity_below)
         "LOCATION_OCCUPIED" -> stringResource(R.string.err_location_occupied)
+        "SHELF_IN_USE" -> stringResource(R.string.err_shelf_in_use)
         "VERSION_CONFLICT" -> stringResource(R.string.err_version_conflict)
         "PROCESS_INTERRUPTED" -> stringResource(R.string.err_process_interrupted)
         "NOT_DRAFT" -> stringResource(R.string.err_not_draft)

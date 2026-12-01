@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Sanova" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Base.Theme.Sanova" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="android:windowBackground">@color/sanova_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="Theme.Sanova" parent="Base.Theme.Sanova" />
     <color name="sanova_background">#F5F7F8</color>
-    <color name="sanova_primary">#007F79</color>
+    <!-- Nền màn tải khi mở app (SANOVA_Loading 1.svg). -->
+    <color name="sanova_splash_background">#F7F9FA</color>
 </resources>

@@ -1,72 +1,75 @@
 # key | Tiếng Việt | English   — placeholder dạng %1$s, %2$s… (giữ cùng số lượng ở hai ngôn ngữ)
 app_name|SANOVA Kho|SANOVA Warehouse
 account_code|Mã nhân viên|Employee code
-account_device_receipts_hint|Nháp và phiếu chờ đồng bộ chỉ có trên máy này|Drafts and receipts waiting to sync exist only on this device
+account_device_receipts_hint|Bản nháp và phiếu chưa đồng bộ|Drafts and unsynced receipts
 account_language|Ngôn ngữ|Language
-account_language_hint|Tiếng Việt / English|Tiếng Việt / English
 account_logout|Đăng xuất|Sign out
 account_name|Họ tên|Name
-account_offline_unlock|Mở khóa ngoại tuyến bằng PIN|Offline unlock with PIN
-account_pin_not_set|Chưa đặt|Not set
-account_pin_set|Đã đặt|Set
+account_offline_unlock|Mở khóa ngoại tuyến|Offline unlock
+account_offline_unlock_hint|Tiếp tục phiên đã lưu|Continue the saved session
 account_role|Vai trò|Role
 account_switch_warehouse|Đổi kho|Switch warehouse
-account_warehouse|Kho|Warehouse
-box_history|Lịch sử chuyển động|Movement history
+account_warehouse|Kho làm việc|Working warehouse
+box_history|Lịch sử box|Box history
 box_history_restricted|Phiếu của người khác — chỉ trưởng nhóm xem chi tiết|Another user's receipt — details for team leaders only
 box_history_unavailable|Chưa tải được lịch sử box|Box history unavailable
-box_issue_lines|Các lần xuất (dùng cho hoàn hàng)|Issue lines (for returns)
 box_loading_history|Đang tải lịch sử…|Loading history…
-box_on_shelf_pcs|PCS trên kệ|PCS on shelf
+box_note_condition|Tình trạng|Condition
+box_note_damaged|Có ghi nhận hỏng|Damage noted
+box_note_field|Ghi nhận hỏng|Damage note
+box_note_normal|Bình thường|Normal
+box_note_save|Lưu ghi chú|Save note
+box_note_title|Ghi chú box|Box note
 box_received_on|Nhập %1$s|In %1$s
 box_shelved_on|Lên kệ %1$s|Shelved %1$s
-box_source_box|Tách từ box|Split from box
-box_state|Trạng thái box|Box state
 box_state_issued|Đã xuất|Issued
 box_state_on_shelf|Trên kệ|On shelf
+brand_name|SANOVA|SANOVA
 cd_download_data|Tải dữ liệu mới|Download latest data
 cd_open_filter|Mở bộ lọc|Open filters
 cd_open_notifications|Mở thông báo|Open notifications
+cd_open_notifications_unread|Mở thông báo, %1$s chưa đọc|Open notifications, %1$s unread
 cd_scan_box|Quét mã box|Scan box code
+cd_scan_product|Quét mã sản phẩm|Scan product code
 common_active|Đang sử dụng|Active
 common_all|Tất cả|All
 common_apply|Áp dụng|Apply
 common_back|Quay lại|Back
 common_cancel|Hủy|Cancel
 common_clear_selection|Bỏ chọn|Clear selection
-common_confirmed|Đã xác nhận|Confirmed
+common_close|Đóng|Close
 common_continue|Tiếp tục|Continue
 common_delete|Xóa|Delete
-common_edit|Sửa|Edit
 common_edit_info|Sửa thông tin|Edit details
-common_inactive|Ngưng sử dụng|Inactive
+common_inactive|Ngừng sử dụng|Inactive
 common_loading|Đang tải…|Loading…
-common_not_confirmed|Chưa xác nhận|Not confirmed
 common_ok|Đã hiểu|OK
-common_reload|Tải lại|Reload
 common_reset|Đặt lại|Reset
-common_retry|Thử lại|Retry
-common_review|Xem lại|Review
-common_save|Lưu|Save
+common_review|Đối chiếu|Check
+common_save_changes|Lưu thay đổi|Save changes
 common_save_draft|Lưu nháp|Save draft
 common_search|Tìm|Search
 common_select|Chọn|Select
-common_select_all|Chọn tất cả|Select all
 common_select_label|Chọn %1$s|Select %1$s
 common_selected|Đã chọn|Selected
 common_status|Trạng thái|Status
-data_cached|Đang xem dữ liệu đã lưu|Showing saved data
-data_loaded_at|Tải lúc %1$s|Loaded at %1$s
+data_loaded_at|Dữ liệu tải lúc %1$s|Data loaded at %1$s
 data_none|Chưa có dữ liệu|No data yet
 day_today|Hôm nay · %1$s|Today · %1$s
 day_yesterday|Hôm qua · %1$s|Yesterday · %1$s
 device_empty|Không có phiếu nào trên máy này|No receipts on this device
-device_tab_drafts|Nháp (%1$s)|Drafts (%1$s)
-device_tab_pending|Chờ đồng bộ (%1$s)|Waiting to sync (%1$s)
+device_tab_drafts|Bản nháp|Drafts
+device_tab_pending|Chờ đồng bộ|Waiting to sync
 draft_delete|Xóa nháp|Delete draft
 draft_delete_message|Nháp sẽ bị xóa khỏi máy này. Không ảnh hưởng tồn kho.|The draft will be removed from this device. Stock is not affected.
 draft_delete_title|Xóa nháp này?|Delete this draft?
-draft_saved|Đã lưu nháp trên máy|Draft saved on this device
+draft_open|Mở bản nháp|Open draft
+draft_saved_banner_message|Bạn có thể tiếp tục từ Phiếu trên thiết bị.|You can continue from Receipts on this device.
+draft_saved_banner_title|Bản nháp đã được giữ|The draft has been kept
+draft_saved_number|Mã bản nháp|Draft code
+draft_saved_stock|Tồn chính thức|Official stock
+draft_saved_stock_value|Chưa thay đổi|Unchanged
+draft_saved_title|Đã lưu nháp|Draft saved
 err_account_locked|Tài khoản đã bị khóa. Liên hệ trưởng nhóm.|This account is locked. Contact your team leader.
 err_account_temp_locked|Đăng nhập sai nhiều lần. Thử lại sau ít phút.|Too many failed sign-ins. Try again in a few minutes.
 err_box_code_exists|Mã box %1$s đã tồn tại.|Box code %1$s already exists.
@@ -123,6 +126,7 @@ err_return_exceeds|Chỉ còn được hoàn %1$s PCS.|Only %1$s PCS can still b
 err_return_mode_required|Chọn Nguyên box hoặc Hàng lẻ.|Choose Full box or Loose.
 err_same_location|Vị trí đích trùng vị trí nguồn.|Destination is the same as the source.
 err_session_expired|Phiên đăng nhập đã hết hạn. Đăng nhập lại khi có mạng.|Your session has expired. Sign in again when online.
+err_shelf_in_use|Kệ đã có phiếu hoặc lịch sử tồn kho nên không xóa được. Hãy chuyển kệ sang Ngừng sử dụng.|This shelf already has receipts or stock history, so it cannot be deleted. Set it to Inactive instead.
 err_snapshot_changed|Có dữ liệu mới trong phạm vi đối soát.|New data arrived within the reconciliation scope.
 err_source_changed|Box %1$s đã đổi vị trí hoặc trạng thái.|Box %1$s changed location or state.
 err_timeout|Không chắc máy chủ đã nhận. App sẽ xác minh trước khi gửi lại.|Not sure the server received it. The app verifies before resending.
@@ -133,7 +137,6 @@ err_version_conflict|Dữ liệu vừa được người khác thay đổi.|The 
 event_cancelled|Đã hủy|Cancelled
 event_created|Tạo nháp|Draft created
 event_other|Sự kiện khác|Other event
-event_rejected_summary|Bị từ chối|Rejected
 event_replacement|Tạo bản thay thế|Replacement created
 event_reverted|Chuyển về nháp|Reverted to draft
 event_saved_on_device|Lưu trên máy|Saved on device
@@ -142,56 +145,48 @@ event_sent|Đã gửi|Sent
 event_synced_summary|Đã đồng bộ · %1$s|Synced · %1$s
 event_waiting_dependency|Chờ phiếu trước|Waiting for an earlier receipt
 expired_grant|Hết hạn dùng ngoại tuyến. Cần đăng nhập lại khi có mạng.|Offline access has expired. Sign in again when online.
-expired_heading|Phiếu trên máy vẫn được giữ nguyên|Receipts on this device are kept
+expired_heading|Phiên đã hết hạn|Session expired
 expired_login_again|Đăng nhập lại|Sign in again
-expired_message|Nháp và phiếu chờ đồng bộ vẫn còn trên máy và sẽ được gửi sau khi đăng nhập lại đúng tài khoản.|Drafts and receipts waiting to sync stay on this device and are sent after the same account signs in again.
-expired_no_pin|Chưa đặt PIN nên không thể mở khóa ngoại tuyến.|No PIN set, so offline unlock is unavailable.
-expired_revoked|Phiên đã bị thu hồi.|The session was revoked.
+expired_message|Kết nối mạng để đăng nhập lại. Phiếu trên máy vẫn được giữ.|Connect to the network to sign in again. Receipts on this device are kept.
 expired_title|Cần đăng nhập lại|Sign-in required
-field_actual_pcs|PCS thực tế|Actual PCS
+field_actual_pcs|PCS thực nhận|PCS received
 field_batch_code|Mã lô (nếu có)|Batch code (optional)
-field_batch_code_hint|Mã lô trên chứng từ nhà cung cấp|Batch code from the supplier document
-field_box_code_new|Mã box|Box code
-field_box_code_return|Mã box đã xuất|Issued box code
-field_box_count|Số box|Number of boxes
+field_box_code_new|Mã box tham chiếu|Reference box code
+field_box_code_return|Mã box tham chiếu|Reference box code
+field_box_count|Số box nhập|Boxes received
 field_department_receive|Bộ phận nhận|Receiving department
-field_department_return|Bộ phận hoàn|Returning department
+field_department_return|Bộ phận trả|Returning department
 field_destination_location|Vị trí đích|Destination location
 field_first_box|Mã box đầu|First box code
-field_issue_date|Ngày xuất|Issue date
+field_issue_date|Ngày giao|Delivery date
 field_last_box|Mã box cuối|Last box code
-field_last_box_hint|Tự tính = mã đầu + số box − 1|Calculated = first code + count − 1
-field_line_note|Ghi chú dòng|Line note
-field_line_note_hint|Ví dụ: box lẻ, thiếu PCS|E.g. partial box, short PCS
 field_location|Vị trí|Location
-field_new_box_code|Mã thùng mới|New box code
-field_pack_default|Mặc định %1$s PCS/box|Default %1$s PCS/box
+field_new_box_code|Mã box mới|New box code
 field_pack_size|Quy cách (PCS/box)|Pack size (PCS/box)
-field_pack_value|Quy cách %1$s PCS/box|Pack size %1$s PCS/box
 field_product|Sản phẩm|Product
 field_reason_inbound|Lý do nhập|Inbound reason
-field_reason_issue|Lý do xuất|Issue reason
+field_reason_issue|Lý do giao|Delivery reason
 field_reason_return|Lý do hoàn|Return reason
 field_reason_transfer|Lý do điều chuyển|Transfer reason
 field_received_date|Ngày nhập lô|Batch received date
-field_return_date|Ngày hoàn|Return date
-field_return_pcs|PCS hoàn|PCS returned
+field_return_date|Ngày nhận lại|Received back on
 field_shelf|Kệ|Shelf
 field_shelved_date|Ngày lên kệ|Shelved date
 field_source_location|Vị trí nguồn|Source location
 field_tier|Tầng|Tier
 field_warehouse|Kho|Warehouse
 filter_all|Tất cả|All
-filter_clear|Bỏ lọc|Clear filters
-filter_creator|Người lập|Creator
+filter_apply_count|Áp dụng (%1$s)|Apply (%1$s)
+filter_chip_all|%1$s: Tất cả|%1$s: All
+filter_creator|Người thực hiện|Performed by
 filter_from|Từ ngày|From
 filter_product|Sản phẩm|Product
-filter_receipts_title|Lọc phiếu|Filter receipts
+filter_receipts_title|Bộ lọc phiếu|Receipt filters
+filter_remove|Bỏ lọc %1$s|Remove filter %1$s
 filter_status|Trạng thái|Status
-filter_summary|%1$s nhóm lọc · %2$s phiếu|%1$s filters · %2$s receipts
 filter_title|Bộ lọc|Filters
 filter_to|Đến ngày|To
-filter_type|Loại phiếu|Receipt type
+filter_type|Nghiệp vụ|Operation
 fix_box_code|Sửa mã box hoặc bỏ dòng trùng, rồi tạo bản thay thế.|Fix the box code or remove the duplicate line, then create a replacement.
 fix_cancelled|Phiếu đã hủy; nếu vẫn cần, hãy lập phiếu mới.|The receipt is cancelled; create a new one if still needed.
 fix_dependency|Xử lý phiếu phụ thuộc trước, sau đó tạo bản thay thế.|Resolve the receipt it depends on first, then create a replacement.
@@ -199,88 +194,75 @@ fix_generic|Xem chi tiết lỗi, sửa rồi tạo bản thay thế.|Review the
 fix_location|Chọn vị trí khác còn chỗ và cho phép sản phẩm, rồi tạo bản thay thế.|Choose another location with space that allows the product, then create a replacement.
 fix_return|Kiểm tra lượng còn được hoàn và thùng nhận, rồi tạo bản thay thế.|Check the returnable quantity and the receiving box, then create a replacement.
 fix_source_changed|Box đã thay đổi trên máy chủ. Tải dữ liệu mới, chọn lại box rồi tạo bản thay thế.|The box changed on the server. Refresh, reselect boxes, then create a replacement.
-history_empty|Chưa có phiếu|No receipts yet
-history_empty_hint|Phiếu bạn lập và phiếu đã đồng bộ sẽ hiện ở đây.|Receipts you create and synced receipts appear here.
-history_no_match|Không có phiếu khớp bộ lọc|No receipts match the filters
-history_scope_nv|Phiếu do bạn lập|Receipts you created
-history_scope_tl|Mọi phiếu của kho %1$s|All receipts in warehouse %1$s
-home_device_receipts|Phiếu trên máy này|Receipts on this device
-home_lookup_hint|Box, vị trí, sản phẩm|Boxes, locations, products
-home_manage|Quản lý|Management
-home_operations|Nghiệp vụ|Operations
-home_pin_hint|Đặt PIN để mở app khi mất mạng mà không cần mật khẩu.|Set a PIN to open the app offline without your password.
-home_pin_hint_action|Đặt PIN|Set PIN
-home_pin_hint_title|Chưa có PIN ngoại tuyến|No offline PIN yet
-home_scope|Phạm vi dữ liệu|Data scope
-home_scope_figures|Số liệu|Figures
-home_scope_warehouse|Kho|Warehouse
-home_title|Kho %1$s|Warehouse %1$s
-home_view_device_receipts|Xem phiếu trên máy|View device receipts
-inbound_add_group|Thêm nhóm|Add group
-inbound_add_loose|Thêm box lẻ|Add loose box
-inbound_delete_group|Xóa nhóm|Delete group
-inbound_delete_selected|Xóa %1$s dòng|Delete %1$s lines
-inbound_edit_group|Sửa nhóm|Edit group
-inbound_err_product|Chọn sản phẩm.|Choose a product.
-inbound_err_received|Chọn ngày nhập lô (không sau hôm nay).|Choose the batch received date (not after today).
+history_empty|Chưa có phiếu trong phạm vi được cấp.|No receipts in your scope.
+history_empty_hint|Bạn có thể quay lại hoặc đổi phạm vi tìm kiếm.|You can go back or change the search range.
+history_scope_nv|Phạm vi: phiếu được cấp quyền|Scope: receipts you are allowed to see
+history_scope_tl|Phạm vi: mọi phiếu của kho %1$s|Scope: all receipts in warehouse %1$s
+history_title|Lịch sử phiếu|Receipt history
+home_device_receipts|Phiếu trên thiết bị|Receipts on this device
+home_lookup_hint|Mã box, sản phẩm và vị trí|Box codes, products and locations
+home_lookup_title|Tra cứu hàng|Stock lookup
+home_manage|Quản lý kho|Warehouse management
+home_operations|Nghiệp vụ kho|Warehouse operations
+home_scope|Phạm vi làm việc|Work scope
+home_scope_figures|Phạm vi số liệu|Figures
+home_scope_warehouse|Kho phụ trách|Assigned warehouse
+home_title|KHO %1$s|WAREHOUSE %1$s
+home_view_device_receipts|Xem phiếu trên thiết bị|View receipts on this device
+inbound_add_group|Thêm nhóm hàng|Add product group
+inbound_add_loose|Thêm dòng hàng lẻ|Add partial box line
+inbound_delete_loose|Xóa dòng hàng lẻ|Delete selected lines
+inbound_err_box_count|Vui lòng nhập số box|Please enter the number of boxes
+inbound_err_first_box|Vui lòng nhập box đầu|Please enter the first box
+inbound_err_product|Vui lòng nhập thông tin sản phẩm|Please enter the product
+inbound_err_received|Vui lòng chọn ngày nhập lô|Please choose the batch received date
 inbound_err_shelved|Ngày lên kệ không được trước ngày nhập lô hoặc sau hôm nay.|Shelved date cannot be before the received date or after today.
+inbound_field_box_count|Số mã box|Box codes
+inbound_field_location|Vị trí nhận|Receiving location
 inbound_generate|Sinh chi tiết|Generate lines
-inbound_group_dates|Nhập %1$s · lên kệ %2$s|Received %1$s · shelved %2$s
 inbound_groups_existing|Phiếu đã có %1$s nhóm, %2$s dòng|This receipt already has %1$s groups, %2$s lines
 inbound_loose_add|Thêm dòng|Add line
-inbound_loose_title|Box lẻ (PCS thực tế)|Loose box (actual PCS)
-inbound_preview_conflicts|Mã đã tồn tại: %1$s|Codes already exist: %1$s
-inbound_preview_lines|Số dòng|Lines
-inbound_preview_note|Mỗi box là một dòng riêng; PCS lẻ nhập ở bước xem lại.|Each box is its own line; partial PCS are entered at review.
-inbound_preview_range|Dải mã|Code range
-inbound_preview_slots|Chỗ trên kệ|Shelf slots
-inbound_preview_slots_value|Cần %1$s · còn %2$s|Need %1$s · free %2$s
-inbound_preview_title|Xem trước|Preview
-inbound_preview_total|Tổng PCS|Total PCS
-inbound_received_from_label|Ngày lấy từ nhãn — hãy kiểm tra lại|Date taken from the label — please verify
-inbound_review_title|Xem lại phiếu nhập|Review inbound
+inbound_loose_title|Dòng hàng lẻ|Partial box line
+inbound_preview_lines|Số dòng sẽ tạo|Lines to create
+inbound_preview_lines_value|%1$s dòng box|%1$s box lines
+inbound_preview_range|Dải mã dự kiến|Expected code range
+inbound_preview_title|Kiểm tra trước khi sinh|Check before generating
+inbound_preview_total|Tổng dự kiến|Expected total
+inbound_review_title|Đối chiếu nhập|Inbound check
 inbound_save|Lưu phiếu nhập|Save inbound
-inbound_scan_first_label|Quét nhãn box đầu|Scan the first box label
-inbound_total_receipt|Tổng phiếu|Receipt total
-inbound_total_slots|Chỗ cần dùng|Slots needed
 inbound_view_review|Xem lại|Review
-issue_department_hint|Bộ phận nhận hàng (ví dụ Pre-Packing)|Department receiving the goods (e.g. Pre-Packing)
 issue_edit_selection|Sửa lựa chọn|Edit selection
-issue_full_box_note|Xuất kho lấy nguyên box đang trên kệ; PCS là số thực tế của từng box.|Issues take whole boxes from the shelf; PCS is each box's actual count.
-issue_lines_title|Box xuất|Boxes issued
-issue_review_title|Xem lại phiếu xuất|Review issue
+issue_lines_title|Box giao cho bộ phận|Boxes for the department
+issue_review_title|Đối chiếu xuất|Issue check
 issue_save|Lưu phiếu xuất|Save issue
-issue_select_title|Chọn box xuất|Choose boxes to issue
-issue_sources|Lấy từ vị trí|From locations
+issue_select_title|Chọn box xuất kho|Choose boxes to issue
+issue_selected|Đã chọn|Selected
+issue_sources|Nguồn hàng|Source
 label_employee|Nhân viên|Employee
-label_print_hint|Chia sẻ ảnh nhãn để in qua ứng dụng in.|Share the label image to print it from a printing app.
+label_note|Nhãn gồm mã QR và mã chữ để đối chiếu.|The label has a QR code and a text code for checking.
+label_pick_tier|Chọn tầng|Choose a tier
+label_qr|Nhãn QR|QR label
 label_qr_cd|Mã QR của vị trí %1$s|QR code for location %1$s
 label_saved_session|Phiên đã lưu|Saved session
-label_share|Chia sẻ / In nhãn|Share / print label
-label_title|Nhãn vị trí|Location label
+label_share|In hoặc lưu nhãn|Print or save label
+label_title|Nhãn QR vị trí|Location QR label
 label_unavailable|Chưa tải được nhãn|Label unavailable
 language_en|English|English
-language_note|Đổi ngôn ngữ không ảnh hưởng dữ liệu hoặc phiếu.|Changing the language does not affect data or receipts.
 language_system|Theo hệ thống|System default
 language_vi|Tiếng Việt|Tiếng Việt
-line_edit_title|Sửa dòng %1$s|Edit line %1$s
-line_partial|Box lẻ (quy cách %1$s)|Partial box (pack %1$s)
-loading_list|Đang tải danh sách…|Loading list…
-location_all_products|Mọi sản phẩm|All products
-location_allowed_products|Sản phẩm được phép|Allowed products
-location_capacity|Sức chứa|Capacity
-location_confirmed_occupied|Đang dùng (đã xác nhận)|Occupied (confirmed)
-location_empty|Không có box|No boxes
-location_free|Còn trống|Free
+loading_data_title|Đang tải dữ liệu|Loading data
+loading_done|Đã cập nhật|Updated
+loading_list|Đang tải danh sách|Loading list
+loading_no_result_message|Bạn có thể quay lại trong khi tải.|You can go back while loading.
+loading_no_result_title|Chưa có kết quả mới|No new results yet
+loading_received|Đã nhận kết quả|Results received
+loading_wait|Vui lòng chờ|Please wait
 location_free_slots|Còn %1$s chỗ|%1$s free slots
 location_inactive|Vị trí ngưng sử dụng|Location inactive
 location_no_free_slot|Hết chỗ|No free slot
 location_not_enough|Chỉ còn %1$s chỗ|Only %1$s free slots
-location_occupancy|%1$s/%2$s chỗ|%1$s/%2$s slots
 location_product_not_allowed|Không cho phép sản phẩm này|Product not allowed
-location_projected_occupied|Đang dùng (dự kiến)|Occupied (projected)
 location_slots|%1$s · còn %2$s/%3$s chỗ|%1$s · %2$s/%3$s free
-location_total_pcs|Tổng PCS|Total PCS
 login_hide_password|Ẩn mật khẩu|Hide password
 login_offline_first|Lần đăng nhập đầu tiên cần có mạng.|The first sign-in requires a connection.
 login_server_unreachable|Không kết nối được máy chủ. Kiểm tra Wi-Fi và địa chỉ máy chủ rồi thử lại.|Can't reach the server. Check Wi-Fi and the server address, then try again.
@@ -290,318 +272,332 @@ login_required_password|Nhập mật khẩu.|Enter your password.
 login_required_username|Nhập tên đăng nhập.|Enter your username.
 login_show_password|Hiện mật khẩu|Show password
 login_submit|Đăng nhập|Sign in
-login_tagline|Kho kệ — nhập, xuất, điều chuyển, hoàn hàng|Shelf stock — inbound, issue, transfer, returns
 login_title|Đăng nhập|Sign in
 login_username|Tên đăng nhập|Username
 logout_message|Bạn sẽ cần mật khẩu và mạng để đăng nhập lại.|You will need your password and a connection to sign in again.
 logout_message_unsynced|Còn %1$s phiếu chưa đồng bộ trên máy. Phiếu được giữ và gửi khi bạn đăng nhập lại.|%1$s receipts on this device are not synced. They are kept and sent when you sign in again.
 logout_title|Đăng xuất?|Sign out?
 lookup_box|Box|Box
-lookup_box_not_in_cache|Không có box %1$s trong dữ liệu đã tải|Box %1$s is not in the downloaded data
-lookup_boxes|Box|Boxes
-lookup_boxes_here|Box tại vị trí (%1$s)|Boxes here (%1$s)
-lookup_by_product|Theo sản phẩm|By product
-lookup_by_shelf|Theo kệ|By shelf
+lookup_box_current_location|Vị trí hiện tại|Current location
+lookup_box_not_in_cache|Chưa tìm thấy mã %1$s trên thiết bị|Code %1$s not found on this device
+lookup_box_partial|Hàng lẻ · %1$s PCS|Partial · %1$s PCS
+lookup_box_product_pack|%1$s · %2$s PCS / box|%1$s · %2$s PCS / box
+lookup_box_shelved|Kệ %1$s|Shelved %1$s
+lookup_box_tracking|Theo dõi box|Box tracking
+lookup_download_when_online|Tải dữ liệu khi có mạng|Download data when online
+lookup_filter_state|Loại hàng|Stock type
 lookup_location|Vị trí|Location
-lookup_locations|Vị trí|Locations
 lookup_no_cache_hint|Kết nối mạng và tải dữ liệu để tra cứu.|Connect and download data to look things up.
+lookup_no_data_message|Kết nối mạng để tải dữ liệu kho trước khi tra cứu ngoại tuyến.|Connect to download warehouse data before looking up offline.
+lookup_no_data_offline|Chưa tải dữ liệu tra cứu về thiết bị này.|No lookup data has been downloaded to this device.
+lookup_no_data_title|Chưa có dữ liệu trên máy|No data on this device
 lookup_no_result|Không tìm thấy|Nothing found
-lookup_no_result_hint|Thử mã box (ví dụ LA021), mã vị trí hoặc tên sản phẩm.|Try a box code (e.g. LA021), a location code or a product name.
-lookup_products|Sản phẩm|Products
-lookup_search_hint|Tìm mã box, vị trí, sản phẩm|Search box, location, product
+lookup_no_result_hint|Bạn có thể đổi từ khóa hoặc bộ lọc.|Try another keyword or filter.
+lookup_reload|Tải lại|Reload
+lookup_showing_n_of|Hiển thị %1$s trong %2$s box trên kệ.|Showing %1$s of %2$s boxes on the shelf.
+lookup_showing_saved|Đang hiển thị dữ liệu đã tải lúc %1$s.|Showing data loaded at %1$s.
+lookup_stock_updated|Tồn đã cập nhật|Updated stock
+lookup_tile_boxes|%1$s Box|%1$s Box
 lookup_title|Tra cứu|Lookup
+lookup_total_boxes|Tổng số box|Total boxes
 manual_box_code|Mã box|Box code
-manual_box_hint|Nhập mã như LA021 (không phân biệt hoa thường)|Enter a code like LA021 (not case-sensitive)
+manual_box_hint|Mỗi mã box chỉ được thêm một lần.|Each box code can be added only once.
 manual_pick_from_catalog|Hoặc chọn từ danh mục:|Or pick from the catalog:
 manual_title|Nhập mã thủ công|Enter code manually
+manual_title_box|Nhập mã box|Enter box code
+manual_use|Dùng mã|Use code
 nav_account|Tài khoản|Account
 nav_history|Lịch sử|History
 nav_home|Trang chủ|Home
 nav_lookup|Tra cứu|Lookup
 nav_sync|Đồng bộ|Sync
 notifications_creator|Người lập: %1$s|By %1$s
-notifications_device_only|Chỉ có trên máy này, chưa gửi lên máy chủ.|Only on this device, not yet sent to the server.
-notifications_device_section|Hoạt động trên máy này|Activity on this device
+notifications_device_only|Chỉ có trên thiết bị này|Only on this device
 notifications_empty|Chưa có thông báo|No notifications
 notifications_empty_unread|Không có thông báo chưa đọc|No unread notifications
-notifications_load_failed|Chưa tải được thông báo mới|Could not load new notifications
-notifications_read_all|Đánh dấu đã đọc tất cả|Mark all as read
+notifications_empty_unread_hint|Chọn Tất cả để xem lại lịch sử cập nhật phiếu.|Choose All to review receipt updates.
+notifications_load_failed|Chưa tải được thông báo|Could not load notifications
+notifications_load_failed_hint|Kiểm tra kết nối mạng rồi thử lại.|Check the network connection and try again.
+notifications_local_summary|Đã lưu trên máy · Chờ đồng bộ.|Saved on device · Waiting to sync.
+notifications_read_all|Đọc tất cả|Mark all read
 notifications_read_label|Đã đọc|Read
-notifications_scope_nv|Phiếu của %1$s · %2$s|Receipts by %1$s · %2$s
-notifications_scope_tl|Mọi phiếu của kho %1$s|All receipts in warehouse %1$s
+notifications_scope_nv|Phiếu của tôi · %1$s · %2$s|My receipts · %1$s · %2$s
+notifications_scope_tl|Kho %1$s · Tất cả nhân viên|Warehouse %1$s · All staff
 notifications_title|Thông báo|Notifications
-notifications_unread|%1$s chưa đọc|%1$s unread
+notifications_unread|Chưa đọc (%1$s)|Unread (%1$s)
 notifications_unread_label|Chưa đọc|Unread
+notifications_updated_at|Cập nhật lúc %1$s|Updated at %1$s
 notifications_view_all|Xem tất cả|View all
+offline_data_message|Dữ liệu lúc %1$s.|Data from %1$s.
+offline_data_title|Ngoại tuyến · Dùng dữ liệu trên máy|Offline · Using data on this device
+offline_loaded_message|Dữ liệu đã tải lúc %1$s.|Data loaded at %1$s.
 offline_message|Đang dùng dữ liệu đã lưu trên máy.|Using data saved on this device.
-offline_message_at|Dữ liệu tải lúc %1$s|Data from %1$s
 offline_title|Đang ngoại tuyến|Offline
 pin_confirm|Nhập lại PIN|Confirm PIN
 pin_invalid|PIN phải gồm 6–8 chữ số.|The PIN must be 6–8 digits.
 pin_mismatch|Hai lần nhập PIN không khớp.|The PINs do not match.
 pin_new|PIN mới|New PIN
-pin_rules|PIN 6–8 chữ số, chỉ dùng để mở app trên máy này khi mất mạng.|6–8 digit PIN, used only to open the app on this device when offline.
-pin_rules_title|Về PIN ngoại tuyến|About the offline PIN
 pin_save|Lưu PIN|Save PIN
 pin_title|PIN ngoại tuyến|Offline PIN
-product_aliases|Tên khác|Aliases
-product_by_location|Theo vị trí|By location
 product_codes|Tiền tố %1$s · mã ngắn %2$s|Prefix %1$s · short code %2$s
-product_default_pack|Quy cách mặc định|Default pack size
-product_name|Tên|Name
-product_on_shelf|Đang trên kệ|On shelf
-product_prefix|Tiền tố mã box|Box code prefix
+product_on_shelf|Tồn trên kệ|On shelf
 projected_after|Dự kiến sau phiếu %1$s|Projected after %1$s
 projected_dependency|Box dự kiến sau phiếu chờ — sẽ gửi sau phiếu đó|Projected box after a pending receipt — sent after it
 projection_message|Số liệu gồm cả phiếu chờ đồng bộ trên máy này; chưa phải tồn chính thức.|Figures include receipts waiting to sync on this device; not official stock yet.
-projection_title|Có phiếu chờ trên máy|Pending receipts on this device
-reason_back_from_dept|Hàng trả về từ bộ phận|Returned from a department
 reason_issue_loose|Bổ sung hàng cho đóng gói|Restock for packing
-reason_issue_packing|Xuất cho Pre-Packing|Issue to Pre-Packing
-reason_new_batch|Nhập lô mới|New batch received
-reason_return_excess|Hàng dư sau đóng gói|Surplus after packing
-reason_return_packing_done|Hoàn tất đợt đóng gói|Packing run finished
-reason_supplier|Nhập từ nhà cung cấp|From supplier
+reason_issue_packing|Giao hàng để đóng gói|Deliver for packing
 reason_transfer_free_space|Giải phóng chỗ|Free up space
 reason_transfer_reorganize|Sắp xếp lại kệ|Reorganise shelves
 receipt_continue_edit|Tiếp tục sửa|Continue editing
 receipt_create_replacement|Tạo bản thay thế|Create replacement
 receipt_creator_readonly|Người lập: %1$s|Created by: %1$s
-receipt_device_log|Nhật ký trên máy|Device log
-receipt_device_only|Phiếu chưa có trên máy chủ; chỉ máy này thấy.|Not on the server yet; only this device can see it.
 receipt_draft_message|Nháp chưa ảnh hưởng tồn kho.|Drafts do not affect stock.
-receipt_field_business_date|Ngày nghiệp vụ|Business date
 receipt_field_creator|Người lập|Created by
-receipt_field_date|Ngày|Date
-receipt_field_dept_issue|Bộ phận nhận|Receiving department
-receipt_field_dept_return|Bộ phận hoàn|Returning department
-receipt_field_local_number|Số tạm trên máy|Device number
-receipt_field_note|Ghi chú|Note
-receipt_field_number|Số phiếu|Receipt number
-receipt_field_reason|Lý do|Reason
-receipt_field_related_issue|Box đã xuất|Issued box
-receipt_field_replaces|Thay thế cho|Replaces
+receipt_field_dest|Đích|Destination
+receipt_field_number|Mã phiếu|Receipt code
+receipt_field_saved_device|Lưu trên thiết bị|Saved on device
 receipt_field_saved_on_device|Lưu trên máy|Saved on device
+receipt_field_source|Nguồn|Source
 receipt_field_status|Trạng thái|Status
-receipt_field_synced_at|Đồng bộ lúc|Synced at
-receipt_field_total|Tổng|Total
-receipt_field_type|Loại phiếu|Receipt type
-receipt_follow_updates|Xem diễn biến|View timeline
-receipt_lines_title|Chi tiết box|Box lines
-receipt_needs_action_message|Máy chủ không áp dụng phiếu này. Tồn kho không đổi.|The server did not apply this receipt. Stock is unchanged.
+receipt_field_synced_ok|Đồng bộ thành công|Synced
+receipt_field_total|Tổng lượng|Total quantity
+receipt_field_type|Nghiệp vụ|Operation
+receipt_kind_inbound|Phiếu nhập kho|Inbound receipt
+receipt_kind_issue|Phiếu xuất kho|Issue receipt
+receipt_kind_return|Phiếu hoàn hàng|Return receipt
+receipt_kind_transfer|Phiếu điều chuyển|Transfer receipt
+receipt_lines_title|Chi tiết từng box|Box details
+receipt_needs_action_message|Máy chủ không áp dụng phiếu này. Tồn chưa được cập nhật.|The server did not apply this receipt. Stock was not updated.
+receipt_needs_action_title|Phiếu cần xử lý|Receipt needs action
 receipt_not_found|Không tìm thấy phiếu|Receipt not found
 receipt_not_synced|Chưa đồng bộ|Not synced
-receipt_open_queue|Mở hàng chờ đồng bộ|Open sync queue
-receipt_pending_message|Đã lưu trên máy, chờ gửi. Chưa tính vào tồn chính thức.|Saved on device, waiting to send. Not in official stock yet.
-receipt_replaces_value|Phiếu bị từ chối trước đó|A previously rejected receipt
-receipt_revert_to_draft|Chuyển về nháp|Revert to draft
-receipt_synced_message|Máy chủ đã áp dụng lúc %1$s.|Applied by the server at %1$s.
+receipt_open_queue|Mở hàng đợi|Open queue
+receipt_pending_message|Phiếu đã lưu trên máy; tồn chính thức chưa cập nhật.|Saved on this device; official stock not updated yet.
+receipt_revert_link|Chuyển về nháp để sửa|Revert to draft to edit
+receipt_synced_message|Máy chủ xác nhận cập nhật lúc %1$s.|The server confirmed the update at %1$s.
 receipt_title|Chi tiết phiếu|Receipt details
-receipt_unknown_message|Chưa biết máy chủ đã nhận hay chưa. App hỏi máy chủ trước khi gửi lại nên không gửi trùng.|Unknown whether the server received it. The app checks before resending, so nothing is duplicated.
 receipt_view_replacement|Xem bản thay thế|View replacement
-recon_all_locations|Mọi vị trí|All locations
+recon_back_to_result|Về kết quả|Back to results
 recon_cause|Nguyên nhân|Cause
 recon_cause_count|Đếm sai|Miscount
 recon_cause_data_entry|Nhập liệu sai|Data entry error
-recon_cause_hint|Tối đa 64 ký tự|Up to 64 characters
+recon_cause_unknown|Chưa xác định|Not determined
 recon_cause_unsynced|Phiếu chưa đồng bộ|Unsynced receipt
 recon_cause_wrong_location|Đặt sai vị trí|Wrong location
-recon_computed|Tính từ sổ chuyển động|Computed from ledger
-recon_delta|Chênh lệch|Difference
-recon_filter_attention|Cần xem|Needs review
+recon_change_scope|Đổi phạm vi|Change scope
+recon_changed_banner_message|Tải lại phần liên quan trước khi lưu kết quả.|Reload the related part before saving.
+recon_changed_banner_title|Có dữ liệu mới trong phạm vi đối soát|New data in the reconciliation scope
+recon_changed_title|Dữ liệu đã thay đổi|Data changed
+recon_empty_title|Không có phiếu trong phạm vi đã chọn.|No receipts in the selected scope.
+recon_filter_attention|Chênh lệch|Differences
 recon_history|Các lần đối soát|Previous runs
-recon_item_title|Chi tiết mục đối soát|Item details
-recon_kind|Loại kiểm tra|Check type
-recon_kind_box|Số dư box|Box balance
-recon_kind_location|Chỗ theo vị trí|Location occupancy
-recon_kind_receipt|Chuyển động theo phiếu|Receipt movements
-recon_kind_scope|Phạm vi|Scope
-recon_no_stock_change|Lưu ghi chú không thay đổi tồn kho.|Saving notes does not change stock.
-recon_not_saved|Chưa lưu|Not saved
-recon_note|Ghi chú|Note
+recon_item_title|Chi tiết chênh lệch|Difference details
+recon_mismatch_banner|Chưa khớp dữ liệu|Data does not match
+recon_new_data|Dữ liệu mới|New data
+recon_note|Ghi chú / Hướng xử lý|Note / action
 recon_nothing_here|Không có mục nào|Nothing here
-recon_offline_hint|Đối soát cần kết nối máy chủ.|Reconciliation needs a server connection.
-recon_pending_none|Không có phiếu bị từ chối chưa xử lý|No unresolved rejected receipts
-recon_pending_note|Danh sách gồm phiếu máy chủ đã nhận nhưng từ chối. Phiếu còn nằm trên điện thoại khác chưa gửi thì máy chủ không thấy.|Lists receipts the server received but rejected. Receipts still unsent on other phones are invisible to the server.
-recon_pending_note_title|Phạm vi danh sách|What this list covers
-recon_reference|Số tham chiếu|Reference
-recon_resolution|Hướng xử lý|Resolution
-recon_resolution_needs_action|Cần xử lý|Needs action
-recon_resolution_resolved|Đã xử lý|Resolved
-recon_result|Kết quả|Result
-recon_result_insufficient|Thiếu dữ liệu|Insufficient data
+recon_pending_chip|Phiếu chờ|Pending receipts
+recon_pending_none|Không có phiếu chờ trong phạm vi.|No pending receipts in scope.
+recon_pending_scope|Phạm vi: kho %1$s · %2$s|Scope: warehouse %1$s · %2$s
+recon_related_receipt|Phiếu liên quan|Related receipt
+recon_reload_related|Tải phần liên quan|Reload related part
+recon_result_insufficient|Chưa đủ dữ liệu|Not enough data
 recon_result_matched|Khớp|Matched
-recon_result_mismatch|Lệch|Mismatch
+recon_result_note|Phiếu chờ nằm riêng. Lưu đối soát không đổi tồn.|Pending receipts are listed separately. Saving does not change stock.
 recon_result_title|Kết quả đối soát|Reconciliation result
-recon_run|Chạy đối soát|Run reconciliation
+recon_review_again|Xem lại|Review
+recon_run|Tải dữ liệu đối soát|Load reconciliation data
 recon_run_summary|Khớp %1$s · lệch %2$s · thiếu dữ liệu %3$s|%1$s matched · %2$s mismatched · %3$s insufficient
-recon_save_hint|Lưu ghi chú cho mục này|Saves notes for this item
-recon_saved_by|Đã lưu bởi %1$s lúc %2$s|Saved by %1$s at %2$s
+recon_save_note|Lưu ghi chú|Save note
+recon_saved_at|Thời điểm|Time
+recon_saved_banner_message|Số lượng tồn không thay đổi từ thao tác này.|Stock quantities do not change from this action.
+recon_saved_banner_title|Kết quả đối soát đã được lưu|Reconciliation result saved
+recon_saved_title|Đã lưu ghi chú|Note saved
 recon_scope_incomplete|Phạm vi chưa đủ dữ liệu|Scope lacks data
 recon_scope_incomplete_message|Một phần khoảng ngày nằm trước ngày bắt đầu sổ; kết quả không phủ toàn bộ.|Part of the range is before the ledger start date; results are partial.
-recon_scope_note|Đối soát dùng dữ liệu máy chủ tại thời điểm chạy. Phiếu chưa gửi từ các máy không được tính.|Uses server data as of the run. Receipts not yet sent from devices are not included.
-recon_scope_note_title|Lưu ý|Note
-recon_server_pending|Phiếu bị từ chối|Rejected receipts
-recon_snapshot_changed_hint|Chạy đối soát mới để có số liệu cập nhật.|Run a new reconciliation to get current figures.
+recon_scope_label|Phạm vi|Scope
+recon_server_pending|Phiếu chờ trong phạm vi|Pending receipts in scope
+recon_source_receipt|Phiếu nguồn|Source receipt
 recon_title|Đối soát|Reconciliation
 recon_unavailable|Chưa tải được dữ liệu đối soát|Reconciliation data unavailable
 recon_watermark|Mốc dữ liệu|Data watermark
+recon_watermark_short|Mốc đối soát|Reconciliation point
+recon_watermark_viewing|Mốc đang xem|Point being viewed
 refresh_failed|Chưa tải được dữ liệu mới|Could not load new data
+replacement_banner_message|Chỉ tạo thay thế sau khi kết quả phiếu gốc đã được xác định.|Replacements are created only after the original receipt's result is known.
+replacement_banner_title|Liên kết với phiếu gốc|Linked to the original receipt
+replacement_edit|Sửa bản nháp|Edit draft
+replacement_original|Phiếu gốc|Original receipt
+replacement_reason|Lý do thay thế|Replacement reason
+replacement_title|Bản phiếu thay thế|Replacement receipt
 report_all_products|Tất cả sản phẩm|All products
-report_as_of|Số liệu đến %1$s (mốc #%2$s)|Data as of %1$s (#%2$s)
-report_by_product|Theo sản phẩm|By product
-report_closing|Tồn cuối|Closing
-report_closing_boxes|Số box cuối kỳ|Closing boxes
-report_cutover_opening|Tồn đầu chuyển đổi|Cutover opening
-report_from|Từ ngày|From
-report_inbound|Nhập|Inbound
+report_as_of_label|Mốc cập nhật|Updated at
+report_closing_synced|Tồn trên kệ đã đồng bộ|Synced shelf stock
+report_empty_title|Chưa có dữ liệu cho khoảng thời gian đã chọn.|No data for the selected period.
+report_inbound|Nhập đã đồng bộ|Synced inbound
 report_insufficient|Chưa đủ dữ liệu|Insufficient data
 report_insufficient_message|Khoảng ngày nằm trước ngày bắt đầu sổ; không thể tính tồn.|The range is before the ledger start date; stock cannot be computed.
-report_issued|Xuất|Issued
+report_issued|Xuất cho bộ phận|Issued to departments
 report_missing_value|Chưa đủ dữ liệu|Not available
 report_no_sources|Không có phiếu nguồn trong khoảng này|No source receipts in this range
-report_opening|Tồn đầu|Opening
+report_on_shelf_value|%1$s trên kệ|%1$s on shelf
+report_opening|Tồn đầu kỳ|Opening stock
 report_opening_unknown|Chưa có tồn đầu kỳ|Opening stock unknown
 report_opening_unknown_message|Sổ chuyển động bắt đầu từ %1$s; trước đó chưa có tồn đầu.|The ledger starts on %1$s; opening stock before that is unknown.
-report_range|Từ %1$s đến %2$s|From %1$s to %2$s
-report_range_label|Khoảng ngày|Date range
-report_return|Hoàn|Returned
-report_run|Xem báo cáo|Run report
+report_period|Kỳ báo cáo|Report period
+report_product_title|Tồn %1$s|%1$s stock
+report_return|Hoàn về kệ|Returned to shelf
+report_scope|Phạm vi|Scope
+report_scope_value|Tồn trên kệ · %1$s|Shelf stock · %1$s
 report_sources|Phiếu nguồn|Source receipts
-report_sources_count|%1$s phiếu nguồn|%1$s source receipts
-report_title|Báo cáo tồn kệ|Shelf stock report
-report_to|Đến ngày|To
-report_totals|Tổng kho · %1$s – %2$s|Warehouse total · %1$s – %2$s
-report_transferred|Điều chuyển (ròng)|Transferred (net)
+report_summary_title|Tổng hợp tồn|Stock summary
+report_title|Báo cáo tồn|Stock report
+report_transfer_no_change|Không đổi tổng|No change in total
+report_transferred|Điều chuyển cùng kho|Transfers within warehouse
 report_unavailable|Chưa tải được báo cáo|Report unavailable
-return_add_line|Thêm dòng hoàn|Add return line
-return_add_line_hint|Thêm ít nhất một dòng hoàn để tiếp tục.|Add at least one return line to continue.
-return_add_line_title|Thêm dòng hoàn|Add a return line
-return_box_code_hint|Mã trên thùng đã xuất (ví dụ LA021)|Code on the issued box (e.g. LA021)
+report_view_product_detail|Xem chi tiết sản phẩm|View product details
+return_box_info|Thông tin box|Box details
+return_condition|Tình trạng hàng|Goods condition
+return_condition_ok|Đủ điều kiện lên kệ|Fit for the shelf
+return_condition_pending|Chờ kiểm tra|Awaiting check
 return_container_existing|Gộp vào thùng đang trên kệ|Merge into a box on a shelf
-return_container_existing_hint|Cùng sản phẩm và lô; không dùng thêm chỗ|Same product and batch; uses no extra slot
 return_container_existing_label|Gộp vào thùng trên kệ|Merged into a box on a shelf
 return_container_existing_none|Không có thùng phù hợp trên kệ|No suitable box on a shelf
 return_container_existing_short|Gộp vào %1$s|Merged into %1$s
 return_container_new|Thùng mới|New box
-return_container_new_hint|Mã box mới, dùng 1 chỗ trên kệ|New box code, uses 1 slot
 return_container_new_short|Thùng mới %1$s|New box %1$s
 return_container_no_room|Chỉ còn chứa được %1$s PCS|Room for only %1$s PCS
 return_container_original|Thùng gốc|Original box
-return_container_original_hint|Đưa hàng về thùng %1$s, dùng 1 chỗ trên kệ|Put the goods back in box %1$s, uses 1 slot
 return_container_original_short|Thùng gốc %1$s|Original box %1$s
 return_container_room|Đang %1$s/%2$s PCS · %3$s|%1$s/%2$s PCS · %3$s
 return_container_title|Thùng nhận|Receiving box
 return_delete_line_message|Dòng hoàn sẽ bị xóa khỏi phiếu nháp.|The return line will be removed from the draft.
 return_delete_line_title|Xóa dòng hoàn?|Delete return line?
-return_eligibility_confirm|Tôi xác nhận hàng hoàn đã được kiểm tra, đủ điều kiện lên kệ|I confirm the returned goods were checked and are fit to shelve
-return_eligibility_short|Kiểm tra chất lượng|Quality check
-return_existing_location|Vị trí nhận: %1$s|Destination: %1$s
-return_find_issue_lines|Tìm dòng xuất|Find issue lines
+return_err_box|Vui lòng nhập mã box|Please enter the box code
 return_from_cache_message|Số liệu từ lần tải gần nhất; máy chủ sẽ kiểm tra lại khi gửi.|From the last download; the server re-checks when sending.
 return_from_cache_title|Đang dùng dữ liệu đã lưu|Using saved data
-return_from_issue|Từ phiếu xuất %1$s|From issue %1$s
 return_full_blocked_partial|Đã hoàn một phần trước đó — chỉ hoàn hàng lẻ|Part already returned — loose return only
-return_header_incomplete|Điền bộ phận, lý do và xác nhận chất lượng.|Fill in department, reason and quality confirmation.
+return_full_boxes|Số box nguyên|Full boxes
 return_issue_line_title|Phiếu xuất %1$s · %2$s|Issue %1$s · %2$s
 return_issued|Đã xuất|Issued
-return_lines_added|Dòng hoàn (%1$s)|Return lines (%1$s)
+return_loose_pcs|PCS lẻ thực trả|Loose PCS returned
 return_mode_full|Nguyên box|Full box
-return_mode_full_hint|Hoàn đủ %1$s PCS về thùng gốc|Return all %1$s PCS to the original box
 return_mode_loose|Hàng lẻ|Loose
-return_mode_loose_hint|Hoàn một phần, tối đa %1$s PCS|Partial return, up to %1$s PCS
-return_mode_title|Hình thức hoàn|Return type
-return_new_code_hint|Mã phải bắt đầu bằng %1$s|Code must start with %1$s
+return_mode_partial|Hoàn một phần|Partial return
 return_no_issue_lines|Không có dòng xuất cho box này|No issue lines for this box
 return_no_issue_lines_hint|Chỉ hoàn được box đã xuất và đã đồng bộ.|Only issued and synced boxes can be returned.
-return_nothing_left|Đã hoàn hết|Fully returned
 return_original_on_shelf|Thùng gốc đang trên kệ — gộp vào thùng đó hoặc dùng thùng mới|The original box is on a shelf — merge into it or use a new box
 return_original_used|Thùng gốc đã dùng ở dòng khác|Original box already used in another line
-return_pcs_hint|Còn được hoàn %1$s PCS · quy cách %2$s PCS/box|%1$s PCS returnable · pack %2$s PCS/box
-return_pending_on_device|Chờ hoàn trên máy|Pending return on device
+return_pack_original|Quy cách gốc (PCS/box)|Original pack (PCS/box)
 return_pick_container|Chọn thùng để gộp|Choose a box to merge into
+return_related_issue|Phiếu xuất liên quan|Related issue
 return_remaining|Còn được hoàn|Returnable
-return_returned|Đã hoàn|Returned
-return_review_note|Hàng hoàn chỉ tính vào tồn kệ sau khi máy chủ xác nhận.|Returned goods count as shelf stock only after the server confirms.
-return_review_title|Xem lại phiếu hoàn|Review return
+return_review_title|Đối chiếu hoàn|Return check
 return_save|Lưu phiếu hoàn|Save return
 return_searching|Đang tìm dòng xuất…|Searching issue lines…
-return_to_location|Về vị trí %1$s|To location %1$s
+return_shelf|Kệ nhận|Receiving shelf
+return_tier|Tầng nhận|Receiving tier
+return_total|Tổng thực trả|Total returned
 review_fix_title|Cần sửa trước khi lưu|Fix before saving
 role_employee|Nhân viên kho|Warehouse staff
-role_team_leader|Trưởng nhóm|Team leader
-saved_banner_message|Phiếu nằm trong hàng chờ đồng bộ; chưa tính vào tồn chính thức.|The receipt is in the sync queue; not in official stock yet.
-saved_banner_title|Đã lưu trên máy|Saved on device
+role_team_leader|Team Leader|Team Leader
+saved_banner_message|Tồn kho chính thức chưa thay đổi.|Official stock has not changed.
+saved_banner_title|Phiếu đã lưu trên thiết bị|Receipt saved on this device
+saved_field_quantity|Lượng trên phiếu|Quantity on receipt
 saved_home|Về trang chủ|Back to home
+saved_offline_message|Dữ liệu lưu trên thiết bị lúc %1$s.|Data saved on this device at %1$s.
+saved_offline_title|Ngoại tuyến|Offline
 saved_title|Đã lưu phiếu|Receipt saved
-saved_view_receipt|Xem phiếu|View receipt
-scan_again|Quét tiếp|Scan again
+saved_view_receipt|Xem phiếu vừa lưu|View the saved receipt
+scan_again|Quét lại|Scan again
+scan_batch_line|Lô %1$s|Batch %1$s
 scan_box_ok|Đã nhận box %1$s|Box %1$s accepted
+scan_box_recognized|Đã nhận diện box|Box recognised
 scan_camera_error|Không mở được camera|Camera unavailable
 scan_camera_error_hint|Nhập mã thủ công hoặc thử lại.|Enter the code manually or try again.
 scan_duplicate|Mã %1$s đã quét rồi|%1$s already scanned
-scan_grant|Cấp quyền camera|Allow camera
-scan_hint_multi|Quét lần lượt từng box; bấm Dùng khi xong|Scan boxes one by one; tap Use when done
-scan_hint_single|Đưa mã vào khung để quét|Put the code inside the frame
+scan_enter_code|Nhập mã|Enter code
+scan_free_label|Chỗ còn trống|Free
+scan_free_value|%1$s chỗ box|%1$s box slots
+scan_hint_box|Đưa mã box vào khung|Put the box code inside the frame
+scan_hint_location|Đưa mã vị trí vào khung|Put the location code inside the frame
+scan_hint_multi|Quét lần lượt các mã box|Scan the box codes one by one
+scan_hint_single|Đưa mã vào khung|Put the code inside the frame
 scan_in_other_pending|Box đang nằm trong phiếu chờ %1$s|Box is in pending receipt %1$s
 scan_invalid|Mã không hợp lệ|Invalid code
 scan_label_conflict|Nhãn %1$s ghi sản phẩm khác với tiền tố mã|Label %1$s names a different product than the code prefix
+scan_location_code_label|Mã vị trí|Location code
 scan_location_ok|Vị trí %1$s|Location %1$s
+scan_location_recognized|Đã nhận diện vị trí|Location recognised
+scan_location_shelf_tier|Kệ %1$s · %2$s|Shelf %1$s · %2$s
 scan_location_unknown|Vị trí không có trong kho này|Location not in this warehouse
-scan_manual|Nhập tay|Enter manually
+scan_manual|Nhập thủ công|Enter manually
 scan_new_box_exists|Mã %1$s đã tồn tại|Code %1$s already exists
-scan_new_box_note|Box mới — chưa có trong dữ liệu|New box — not in data yet
-scan_new_box_offline|Ngoại tuyến: máy chủ sẽ kiểm tra trùng mã khi đồng bộ.|Offline: the server checks for duplicate codes when syncing.
 scan_new_box_ok|Box mới %1$s|New box %1$s
-scan_no_flash|Thiết bị không có đèn|No flashlight on this device
-scan_no_permission_message|Cần quyền camera để quét mã. Bạn vẫn có thể nhập tay.|Camera permission is needed to scan. You can still enter codes manually.
+scan_no_permission_message|Bạn có thể nhập mã thủ công hoặc mở cài đặt để cấp quyền.|You can enter the code manually or open settings to allow camera access.
 scan_no_permission_title|Chưa có quyền camera|No camera permission
-scan_not_in_cache|Không có box %1$s trong dữ liệu đã tải|Box %1$s is not in the downloaded data
+scan_not_in_cache|Chưa tìm thấy mã trên thiết bị|Code not found on this device
+scan_not_in_cache_hint|Kiểm tra lại nhãn hoặc tải dữ liệu mới khi có mạng.|Check the label or download new data when online.
 scan_not_on_shelf|Box %1$s không ở trên kệ|Box %1$s is not on a shelf
 scan_open_settings|Mở cài đặt|Open settings
 scan_prefix_unknown|Tiền tố %1$s không thuộc sản phẩm nào|Prefix %1$s matches no product
 scan_product_ok|Sản phẩm %1$s|Product %1$s
+scan_product_recognized|Đã nhận diện sản phẩm|Product recognised
 scan_product_unknown|Không nhận ra sản phẩm|Product not recognised
+scan_received_label|Ngày nhập lô|Batch received
 scan_return_box_ok|Mã box %1$s|Box code %1$s
+scan_select_all|Chọn tất cả|Select all
+scan_selected_n|Đã chọn %1$s box|%1$s boxes selected
 scan_skipped_hint|Chỉ nhận box đang trên kệ và chưa thuộc phiếu chờ khác.|Only boxes on a shelf and not in another pending receipt are accepted.
 scan_skipped_transfer_hint|Chỉ nhận box tại vị trí nguồn đã chọn.|Only boxes at the chosen source location are accepted.
 scan_title_box|Quét box|Scan box
 scan_title_location|Quét vị trí|Scan location
 scan_title_multi|Quét nhiều box|Scan multiple boxes
 scan_title_product|Quét sản phẩm|Scan product
-scan_torch_off|Tắt đèn|Turn off light
-scan_torch_on|Bật đèn|Turn on light
-scan_use_code|Dùng mã này|Use this code
-scan_use_location|Dùng vị trí này|Use this location
+scan_use_box|Dùng box|Use box
+scan_use_code|Dùng mã box|Use box code
+scan_use_location|Dùng vị trí|Use location
 scan_use_n_boxes|Dùng %1$s box|Use %1$s boxes
-scan_waiting|Đưa mã QR vào khung|Point the camera at the QR code
-scan_wrong_type_box|Đây là mã box, cần mã vị trí|This is a box code; a location code is needed
-scan_wrong_type_location|Đây là mã vị trí, cần mã box|This is a location code; a box code is needed
+scan_wrong_type_box|Đây là mã box|This is a box code
+scan_wrong_type_box_hint|Hãy quét mã kệ/tầng để chọn vị trí.|Scan a shelf/tier code to choose a location.
+scan_wrong_type_location|Đây là mã vị trí|This is a location code
+scan_wrong_type_location_hint|Hãy quét mã box.|Scan a box code.
 scan_wrong_warehouse|Mã thuộc kho khác|Code belongs to another warehouse
 scope_on_shelf|Tồn trên kệ|Shelf stock
-select_boxes_hint|Chọn box đang trên kệ|Choose boxes on the shelf
-select_count|Đã chọn|Selected
-select_list_title|Box đang trên kệ (%1$s)|Boxes on shelf (%1$s)
-select_total|Tổng PCS|Total PCS
+select_chip_shelf|Kệ %1$s|Shelf %1$s
+select_count|Đang chọn|Selecting
+select_count_value|%1$s mã box|%1$s box codes
+select_list_plain|Danh sách|List
+select_list_title_plain|Danh sách box|Box list
+select_search_placeholder|Tìm tên, mã hàng, mã box, kệ hoặc tầng|Search name, item code, box code, shelf or tier
+select_selected_count|Đã chọn (%1$s)|Selected (%1$s)
+select_source_uniform|%1$s box × %2$s PCS|%1$s boxes × %2$s PCS
+select_total|Lượng đang chọn|Quantity selected
 shelf_add|Thêm kệ|Add shelf
+shelf_capacity_total|Tổng sức chứa|Total capacity
+shelf_card_summary|%1$s tầng · %2$s chỗ box|%1$s tiers · %2$s box slots
 shelf_code|Mã kệ|Shelf code
-shelf_code_hint|Chữ in hoa, số, gạch ngang (ví dụ T007)|Uppercase letters, digits, hyphen (e.g. T007)
-shelf_code_locked|Không đổi được mã kệ sau khi tạo|The shelf code cannot change after creation
-shelf_deactivate_hint|Chỉ ngưng sử dụng được khi kệ không còn hàng.|A shelf can be deactivated only when it is empty.
+shelf_create|Tạo kệ|Create shelf
+shelf_delete|Xóa kệ|Delete shelf
+shelf_delete_confirm|Xóa kệ|Delete
+shelf_delete_message|Kệ và các tầng của kệ sẽ bị xóa khỏi danh mục trên mọi thiết bị. Chỉ xóa được kệ chưa từng có hàng hoặc phiếu.|The shelf and its tiers will be removed from the catalog on every device. Only shelves that never held stock or receipts can be deleted.
+shelf_delete_title|Xóa kệ %1$s?|Delete shelf %1$s?
 shelf_edit|Sửa kệ|Edit shelf
 shelf_free_summary|%1$s tầng · còn %2$s chỗ|%1$s tiers · %2$s free slots
-shelf_inactive_hint|Kệ đang ngưng sử dụng; bật lại để thêm tầng.|The shelf is inactive; reactivate it to add tiers.
+shelf_full|Đầy|Full
 shelf_name|Tên kệ|Shelf name
-shelf_offline_message|Thêm hoặc sửa kệ cần kết nối máy chủ.|Adding or editing shelves needs a server connection.
-shelf_offline_title|Đang ngoại tuyến|Offline
-shelf_summary|%1$s tầng · %2$s/%3$s chỗ|%1$s tiers · %2$s/%3$s slots
-shelf_tiers|Tầng (%1$s)|Tiers (%1$s)
+shelf_offline_message|Kết nối mạng để thêm hoặc sửa kệ.|Connect to add or edit shelves.
+shelf_offline_title|Ngoại tuyến · Chỉ xem danh mục đã tải|Offline · Viewing downloaded catalog only
+shelf_search|Tìm kệ hoặc tầng|Search shelf or tier
+shelf_tiers_title|Danh sách tầng|Tiers
+shelf_used|Đã dùng %1$s chỗ|%1$s slots used
+shelf_used_label|Đã dùng|Used
 shelves_empty|Chưa có kệ|No shelves yet
-shelves_title|Kệ và tầng|Shelves and tiers
-slots_change|%1$s → %2$s / %3$s chỗ|%1$s → %2$s / %3$s slots
+shelves_title|Quản lý kệ|Shelf management
+slots_value|%1$s chỗ box|%1$s box slots
 status_blocked|Tạm dừng gửi|Sending paused
 status_draft|Nháp|Draft
-status_draft_plural|Nháp|Drafts
+status_draft_plural|Bản nháp|Drafts
 status_needs_action|Cần xử lý|Needs action
 status_pending|Chờ đồng bộ|Waiting to sync
 status_sending|Đang gửi|Sending
@@ -610,101 +606,116 @@ status_unknown|Chờ xác minh|Awaiting verification
 status_waiting|Chờ gửi lại|Waiting to retry
 step_destination|Đích|Destination
 step_info|Thông tin|Details
-step_review|Xem lại|Review
+step_review|Đối chiếu|Check
 step_source|Nguồn|Source
 sync_action_result|Kết quả|Result
-sync_batch_header|Lượt gửi lúc %1$s · %2$s phiếu|Batch at %1$s · %2$s receipts
+sync_back_to_queue|Về hàng đợi|Back to queue
+sync_batch_header|Đợt %1$s · %2$s phiếu|Batch %1$s · %2$s receipts
 sync_cache_refresh_failed|Đã đồng bộ nhưng chưa tải được tồn mới. Tải lại khi có mạng.|Synced, but new stock could not be downloaded. Refresh when online.
 sync_cancel_guaranteed|Hủy phiếu|Cancel receipt
+sync_cancel_link|Hủy gửi phiếu này|Cancel sending this receipt
 sync_cancel_message|Máy chủ sẽ ghi nhận việc hủy. Nếu phiếu đã được áp dụng trước đó, app hiển thị đúng kết quả của máy chủ.|The server records the cancellation. If the receipt was already applied, the app shows the server's result.
 sync_cancel_title|Hủy phiếu này?|Cancel this receipt?
-sync_count_committed|Đã đồng bộ|Synced
+sync_count_committed|Đã cập nhật|Updated
 sync_count_needs_action|Cần xử lý|Needs action
 sync_count_unknown|Chờ xác minh|Awaiting verification
-sync_count_waiting|Đang chờ|Waiting
 sync_dependency_include|Gửi kèm|Include them
 sync_dependency_message|Phiếu đã chọn phụ thuộc vào: %1$s. Các phiếu này cần được gửi trước.|The selected receipts depend on: %1$s. These must be sent first.
 sync_dependency_title|Cần gửi phiếu trước|Earlier receipts needed
-sync_empty_needs|Không có phiếu cần xử lý|Nothing needs action
-sync_empty_pending|Không có phiếu chờ đồng bộ|Nothing waiting to sync
-sync_error_detail|Chi tiết lỗi|Error details
-sync_error_impact|Phiếu chưa được áp dụng; tồn kho không đổi.|The receipt was not applied; stock is unchanged.
-sync_error_line|Box %1$s · %2$s|Box %1$s · %2$s
-sync_keep_on_device|Phiếu vẫn nằm trên máy; nếu chọn Gửi khi có mạng, app tự gửi khi có kết nối.|Receipts stay on this device; with Send when online, the app sends them once connected.
-sync_keep_on_device_title|Phiếu được giữ trên máy|Receipts are kept on this device
-sync_latest_batch|Lượt gần nhất %1$s: %2$s đã đồng bộ, %3$s cần xử lý, %4$s chờ xác minh|Last batch %1$s: %2$s synced, %3$s need action, %4$s awaiting verification
-sync_needs_network|Cần mạng để gửi ngay.|A connection is needed to send now.
-sync_progress_count|Đã xử lý %1$s/%2$s|Processed %1$s/%2$s
+sync_empty_hint|Bạn có thể quay lại hoặc đổi phạm vi tìm kiếm.|You can go back or change the search range.
+sync_empty_needs|Không có phiếu cần xử lý.|No receipts need action.
+sync_empty_pending|Không có phiếu chờ đồng bộ trên thiết bị.|No receipts waiting to sync on this device.
+sync_error_title|Chi tiết lỗi đồng bộ|Sync error details
+sync_fix_title|Cách xử lý|How to fix
+sync_keep_on_device|Phiếu chưa rõ kết quả được giữ để kiểm tra lại.|Receipts with an unknown result are kept to check again.
+sync_keep_on_device_title|Giữ phiếu trên thiết bị|Receipts kept on this device
+sync_n_receipts|%1$s phiếu|%1$s receipts
+sync_offline_message|Phiếu vẫn được giữ trên máy. Kết nối mạng để tiếp tục.|Receipts stay on this device. Connect to continue.
+sync_offline_title|Chưa gửi được phiếu|Receipts not sent yet
+sync_processing|Đang xử lý hàng đợi|Processing the queue
+sync_progress_count|%1$s / %2$s phiếu|%1$s / %2$s receipts
 sync_progress_title|Đang đồng bộ|Syncing
 sync_result_title|Kết quả đồng bộ|Sync result
-sync_row_committed|Đã đồng bộ|Synced
+sync_row_committed|Máy chủ đã xác nhận cập nhật.|The server confirmed the update.
+sync_row_processing|Đang kiểm tra mã box và vị trí.|Checking box codes and locations.
+sync_row_processing_badge|Đang xử lý|Processing
 sync_scope|Kho %1$s · %2$s|Warehouse %1$s · %2$s
-sync_select_hint|Chọn phiếu để gửi|Select receipts to send
-sync_selected_count|Đã chọn %1$s phiếu|%1$s selected
-sync_send|Gửi ngay|Send now
-sync_send_n|Gửi %1$s phiếu|Send %1$s receipts
-sync_send_when_online|Gửi khi có mạng|Send when online
+sync_send|Đồng bộ phiếu|Sync receipts
+sync_send_n|Đồng bộ %1$s phiếu|Sync %1$s receipts
+sync_send_when_online|Đồng bộ khi có mạng|Sync when online
+sync_server_checked|Máy chủ kiểm tra|Server checked
 sync_session_expired_hint|Đăng nhập lại đúng tài khoản để tiếp tục gửi.|Sign in again with the same account to continue sending.
-sync_tab_needs_action|Cần xử lý (%1$s)|Needs action (%1$s)
-sync_tab_pending|Chờ đồng bộ (%1$s)|Waiting (%1$s)
-sync_title|Đồng bộ|Sync
-sync_verify|Xác minh với máy chủ|Verify with server
+sync_tab_needs_action|Cần xử lý|Needs action
+sync_tab_pending|Chờ đồng bộ|Waiting to sync
+sync_title|Đồng bộ phiếu|Sync receipts
+sync_verify|Kiểm tra lại|Check again
+sync_view_batch_result|Xem kết quả đợt|View batch result
+sync_view_content|Xem nội dung phiếu|View receipt content
 tier_add|Thêm tầng|Add tier
-tier_allowed_hint|Không chọn sản phẩm nào = mọi sản phẩm đều được phép.|No product selected = all products allowed.
+tier_all|Tất cả|All tiers
+tier_all_hint|Lấp lần lượt từ tầng 1 · còn %1$s chỗ|Fills tier 1 first · %1$s free slots
 tier_allowed_products|Sản phẩm được phép|Allowed products
-tier_capacity|Sức chứa (số box)|Capacity (boxes)
-tier_capacity_hint|Số box tối đa ở tầng này (0–10000)|Maximum boxes on this tier (0–10000)
-tier_capacity_hint_edit|Không nhỏ hơn số box đang có (%1$s)|Not less than the current boxes (%1$s)
-tier_code|Mã tầng|Tier code
+tier_capacity|Sức chứa (chỗ box)|Capacity (box slots)
+tier_capacity_hint_edit|Đang dùng %1$s chỗ. Sức chứa tối thiểu %1$s|%1$s slots in use. Minimum capacity %1$s
+tier_code|Tầng|Tier
 tier_edit|Sửa tầng|Edit tier
-tier_location_code|Mã vị trí: %1$s|Location code: %1$s
+tier_location_code|Mã vị trí|Location code
 tier_name|Tên tầng|Tier name
-timeline_client_reported|Máy báo lưu lúc %1$s|Device reported saving at %1$s
-timeline_current|Hiện tại|Current
+tier_slots|%1$s/%2$s chỗ box|%1$s/%2$s box slots
+timeline_current|Thông tin phiếu hiện tại|Current receipt
 timeline_current_status|Trạng thái hiện tại|Current status
-timeline_history|Diễn biến|History
-timeline_server_at|Máy chủ ghi nhận %1$s|Server recorded %1$s
-timeline_title|Diễn biến phiếu|Receipt timeline
+timeline_event_rejected|Đồng bộ chưa thành công|Sync not completed
+timeline_event_saved|Đã lưu trên máy|Saved on device
+timeline_event_sent|Đã gửi phiếu|Receipt sent
+timeline_history|Lịch sử cập nhật|Update history
+timeline_quantity|Số lượng|Quantity
+timeline_title|Cập nhật phiếu|Receipt updates
 timeline_unavailable|Chưa tải được diễn biến|Timeline unavailable
-transfer_change_destination|Đổi vị trí đích|Change destination
+timeline_view_receipt|Xem phiếu|View receipt
+transfer_box_change|%1$s → %2$s box|%1$s → %2$s boxes
+transfer_change_destination|Đổi vị trí|Change location
 transfer_choose_destination|Chọn vị trí đích|Choose destination
-transfer_current_to_projected|Hiện tại → dự kiến|Current → projected
+transfer_current_to_projected|Hiện tại → Dự kiến|Current → Projected
 transfer_destination|Đích|Destination
-transfer_destination_hint|Chọn vị trí còn đủ chỗ|Choose a location with enough space
-transfer_destination_title|Chọn vị trí đích|Choose destination
-transfer_moving|Đang chuyển|Moving
-transfer_projected_note|Số dự kiến tính cả phiếu chờ trên máy; máy chủ kiểm tra lại khi đồng bộ.|Projected figures include pending receipts on this device; the server re-checks on sync.
-transfer_review_title|Xem lại điều chuyển|Review transfer
-transfer_save|Lưu phiếu điều chuyển|Save transfer
-transfer_scan_destination|Quét vị trí|Scan location
+transfer_destination_title|Vị trí đích|Destination
+transfer_free|Còn trống %1$s|%1$s free
+transfer_free_not_enough|Còn trống %1$s · Không đủ|%1$s free · Not enough
+transfer_moving|Lượng đang chuyển|Quantity moving
+transfer_review_title|Đối chiếu điều chuyển|Transfer check
+transfer_same_as_source|Trùng vị trí nguồn|Same as source
+transfer_save|Lưu điều chuyển|Save transfer
+transfer_scan_destination|Quét vị trí đích|Scan destination
 transfer_select_title|Chọn box điều chuyển|Choose boxes to move
 transfer_source|Nguồn|Source
-transfer_source_hint|Chọn vị trí trước, sau đó chọn box tại đó|Pick the location first, then boxes there
-transfer_use_destination|Chuyển đến %1$s|Move to %1$s
+transfer_source_title|Chọn kệ nguồn|Choose source shelf
+transfer_use_destination|Dùng %1$s|Use %1$s
 uc_inbound|Nhập kho|Inbound
 uc_issue|Xuất kho|Issue
-uc_lookup|Tra cứu|Lookup
 uc_reconcile|Đối soát|Reconcile
-uc_report|Báo cáo tồn kệ|Shelf stock report
+uc_report|Báo cáo tồn|Stock report
 uc_return|Hoàn hàng|Return
-uc_shelves|Kệ và tầng|Shelves
+uc_shelves|Quản lý kệ|Shelf management
 uc_transfer|Điều chuyển|Transfer
 unit_pcs|%1$s PCS|%1$s PCS
-unit_pcs_per_box|%1$s PCS/box|%1$s PCS/box
-unit_slots|%1$s chỗ|%1$s slots
+unit_pcs_number|%1$s|%1$s
+unknown_banner_message|Giữ nguyên mã và nội dung phiếu để kiểm tra lại.|Keep the receipt code and content to check again.
+unknown_banner_title|Chưa xác nhận được kết quả gửi|The send result is not confirmed yet
+unknown_last_sent|Lần gửi gần nhất|Last sent
+unknown_note|Không tạo phiếu mới để gửi lại cùng nghiệp vụ.|Do not create a new receipt to resend the same operation.
+unknown_stock|Tồn chính thức|Official stock
+unknown_stock_value|Chưa kết luận|Not concluded
+unknown_title|Chờ xác minh|Awaiting verification
 unlock_locked|Tạm khóa đến %1$s|Locked until %1$s
-unlock_offline_message|Mở bằng PIN dùng dữ liệu đã lưu; phiếu sẽ được gửi khi có mạng.|PIN unlock uses saved data; receipts are sent when online.
-unlock_offline_title|Mở khóa ngoại tuyến|Offline unlock
-unlock_other_account|Dùng tài khoản khác|Use another account
-unlock_pin|PIN|PIN
+unlock_offline_message|Mở phiên đã lưu để tiếp tục.|Open the saved session to continue.
+unlock_pin|Mật khẩu mở khóa|Unlock password
+unlock_session_valid|Còn hiệu lực|Valid
 unlock_submit|Mở khóa|Unlock
-unlock_title|Mở khóa|Unlock
-unlock_valid_until|Dùng ngoại tuyến đến %1$s|Offline access until %1$s
+unlock_title|Mở khóa ngoại tuyến|Offline unlock
 unlock_wrong|Sai PIN. Còn %1$s lần thử.|Wrong PIN. %1$s attempts left.
 unsaved_discard|Bỏ thay đổi|Discard
 unsaved_keep|Tiếp tục sửa|Keep editing
-unsaved_message|Bạn có thể lưu nháp để làm tiếp sau.|You can save a draft to continue later.
+unsaved_message|Bạn muốn giữ lại nội dung đang nhập?|Do you want to keep what you entered?
 unsaved_save_draft|Lưu nháp|Save draft
-unsaved_title|Rời màn hình?|Leave this screen?
+unsaved_title|Thay đổi chưa lưu|Unsaved changes
 version_conflict_hint|Tải lại để xem bản mới nhất rồi thử lại.|Reload to see the latest version, then try again.
 warehouse_pick_title|Chọn kho|Choose warehouse

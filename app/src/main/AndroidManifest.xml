@@ -10,14 +10,17 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
-    <!-- Không sao lưu/khôi phục database chứa nháp, hàng đợi và token sang thiết bị khác. -->
+    <!-- Không sao lưu/khôi phục database chứa nháp, hàng đợi và token sang thiết bị khác.
+         enableOnBackInvokedCallback=false: tắt hiệu ứng "predictive back" (vuốt back làm màn hiện tại thu nhỏ đè lên màn đích);
+         vuốt hoặc bấm back thì chuyển ngay sang màn trước. -->
     <application
+        android:enableOnBackInvokedCallback="false"
         android:name=".SanovaApp"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:networkSecurityConfig="@xml/network_security_config"

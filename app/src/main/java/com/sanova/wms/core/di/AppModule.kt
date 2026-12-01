@@ -62,7 +62,7 @@ object AppModule {
             .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor(auth)
             .authenticator(authenticator)
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.DIAGNOSTICS) {
             // Chỉ log dòng yêu cầu/trạng thái; không log header Authorization hay nội dung.
             val logging = okhttp3.logging.HttpLoggingInterceptor().apply {
                 level = okhttp3.logging.HttpLoggingInterceptor.Level.BASIC

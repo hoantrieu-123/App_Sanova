@@ -141,6 +141,10 @@ class OnlineRepository @Inject constructor(
     suspend fun updateShelf(wid: String, id: String, name: String, active: Boolean, version: Int): ApiResult<ShelfDto> =
         apiCall { api.updateShelf(id, UpdateShelfRequest(name, active, version)) }.also { if (it is ApiResult.Ok) catalog.pull(wid) }
 
+    /** Xóa kệ (TL, online): máy chủ chặn kệ còn hàng hoặc đã có lịch sử; thành công thì tải thay đổi để gỡ kệ khỏi cache. */
+    suspend fun deleteShelf(wid: String, id: String, version: Int): ApiResult<Unit> =
+        apiCall { api.deleteShelf(id, version) }.also { if (it is ApiResult.Ok) catalog.pull(wid) }
+
     suspend fun createLocation(wid: String, shelfId: String, req: CreateLocationRequest): ApiResult<LocationDto> =
         apiCall { api.createLocation(shelfId, req) }.also { if (it is ApiResult.Ok) catalog.pull(wid) }
 

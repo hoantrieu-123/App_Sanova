@@ -22,6 +22,18 @@ val debugApiBaseUrl = apiBaseUrl("sanovaApiBaseUrl", "http://10.0.2.2:8080/")
 val releaseApiBaseUrl = apiBaseUrl("sanovaReleaseApiBaseUrl", "https://sanova.invalid/")
 require(releaseApiBaseUrl.startsWith("https://")) { "sanovaReleaseApiBaseUrl must use https:// (got $releaseApiBaseUrl)" }
 
+// Ký bản release: keystore và mật khẩu KHÔNG nằm trong repo. Đặt trong local.properties hoặc -P:
+// sanovaKeystoreFile (đường dẫn tuyệt đối), sanovaKeyAlias; mật khẩu qua sanovaKeystorePassword/sanovaKeyPassword
+// hoặc biến môi trường SANOVA_KEYSTORE_PASSWORD/SANOVA_KEY_PASSWORD. Không có keystore → APK release chưa ký.
+fun localProp(name: String): String? =
+    gradle.startParameter.projectProperties[name] ?: localProperties.getProperty(name) ?: findProperty(name) as String?
+val releaseKeystore = localProp("sanovaKeystoreFile")?.trim()?.takeIf { it.isNotEmpty() }?.let { file(it) }
+
+// app-debug.apk là bản đang cài cho kho, nên mặc định KHÔNG bật cờ debuggable: Compose chạy ở chế độ tối ưu (ART biên dịch,
+// dùng baseline profile của thư viện, không ghi thông tin inspector cho từng modifier) → cuộn/chạm/chuyển màn mượt hơn rõ trên máy yếu.
+// Cần gắn debugger hoặc Layout Inspector: build với -PsanovaDebuggable=true (hoặc đặt trong local.properties).
+val debuggableDebug = localProp("sanovaDebuggable")?.trim()?.toBoolean() ?: false
+
 android {
     namespace = "com.sanova.wms"
     compileSdk = 37
@@ -36,8 +48,28 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                require(releaseKeystore.isFile) { "sanovaKeystoreFile not found: $releaseKeystore" }
+                storeFile = releaseKeystore
+                storePassword = localProp("sanovaKeystorePassword") ?: System.getenv("SANOVA_KEYSTORE_PASSWORD")
+                keyAlias = localProp("sanovaKeyAlias") ?: "sanova"
+                keyPassword = localProp("sanovaKeyPassword") ?: System.getenv("SANOVA_KEY_PASSWORD")
+                    ?: storePassword
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            isDebuggable = debuggableDebug
+            // Log HTTP mức BASIC và hiện địa chỉ máy chủ khi không kết nối được: giữ cho bản debug dù đã tắt debuggable.
+            buildConfigField("boolean", "DIAGNOSTICS", "true")
+        }
         release {
+            buildConfigField("boolean", "DIAGNOSTICS", "false")
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Bản phát hành chỉ dùng HTTPS; truyền -PsanovaReleaseApiBaseUrl=https://...

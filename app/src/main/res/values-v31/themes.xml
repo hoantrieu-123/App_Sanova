@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Android 12+: màn chờ của hệ thống chỉ hiện nền màu của SANOVA_Loading 1, không hiện icon app.
+      Logo, chữ SANOVA và vòng xoay do màn tải trong app vẽ (AppLoadingScreen), nên không có hai logo nối tiếp nhau.
+    -->
+    <style name="Theme.Sanova" parent="Base.Theme.Sanova">
+        <item name="android:windowSplashScreenBackground">@color/sanova_splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

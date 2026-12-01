@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
+import retrofit2.http.DELETE
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -99,6 +100,8 @@ val ApiJson = Json {
     val businessDate: String, val products: List<ProductDto>, val departments: List<DepartmentDto>, val shelves: List<ShelfDto>,
     val locations: List<LocationDto>, val boxes: List<BoxDto>, val issueLines: List<IssueLineDto>, val receipts: List<ReceiptDto>,
     val events: List<EventDto>,
+    /** Kệ/vị trí đã bị xóa trên máy chủ: gỡ khỏi cache (máy chủ cũ không gửi → danh sách trống). */
+    val deletedShelfIds: List<String> = emptyList(), val deletedLocationIds: List<String> = emptyList(),
 )
 @Serializable data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 
@@ -228,6 +231,7 @@ interface SanovaApi {
 
     @POST("api/v1/warehouses/{wid}/shelves") suspend fun createShelf(@Path("wid") wid: String, @Body body: CreateShelfRequest): Response<ShelfDto>
     @PUT("api/v1/shelves/{id}") suspend fun updateShelf(@Path("id") id: String, @Body body: UpdateShelfRequest): Response<ShelfDto>
+    @DELETE("api/v1/shelves/{id}") suspend fun deleteShelf(@Path("id") id: String, @Query("version") version: Int): Response<Unit>
     @POST("api/v1/shelves/{id}/locations") suspend fun createLocation(@Path("id") shelfId: String, @Body body: CreateLocationRequest): Response<LocationDto>
     @PUT("api/v1/locations/{id}") suspend fun updateLocation(@Path("id") id: String, @Body body: UpdateLocationRequest): Response<LocationDto>
     @GET("api/v1/locations/{id}/label") suspend fun label(@Path("id") id: String): Response<LocationLabelDto>

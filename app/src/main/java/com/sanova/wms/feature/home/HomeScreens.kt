@@ -1,41 +1,25 @@
 package com.sanova.wms.feature.home
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CompareArrows
-import androidx.compose.material.icons.automirrored.filled.ManageSearch
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FactCheck
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoveToInbox
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Outbox
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Warehouse
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,9 +39,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.sanova.wms.R
 import com.sanova.wms.core.data.db.ReceiptEntity
+import com.sanova.wms.core.data.db.SanovaDatabase
+import com.sanova.wms.core.data.repo.CatalogRefresher
 import com.sanova.wms.core.data.repo.CatalogRepository
 import com.sanova.wms.core.data.repo.NotificationRepository
-import com.sanova.wms.core.data.repo.PullResult
 import com.sanova.wms.core.data.repo.ReceiptRepository
 import com.sanova.wms.core.data.session.Connectivity
 import com.sanova.wms.core.data.session.SessionManager
@@ -68,24 +53,36 @@ import com.sanova.wms.feature.receipt.ReceiptCard
 import com.sanova.wms.feature.receipt.openReceipt
 import com.sanova.wms.ui.components.Banner
 import com.sanova.wms.ui.components.BannerKind
+import com.sanova.wms.ui.components.BottomBarSurface
 import com.sanova.wms.ui.components.ConfirmDialog
+import com.sanova.wms.ui.components.CountBadge
 import com.sanova.wms.ui.components.DataStamp
 import com.sanova.wms.ui.components.EmptyState
+import com.sanova.wms.ui.components.InfoCard
 import com.sanova.wms.ui.components.KeyValue
+import com.sanova.wms.ui.components.LinkButton
 import com.sanova.wms.ui.components.NavRow
 import com.sanova.wms.ui.components.OfflineBanner
 import com.sanova.wms.ui.components.PageColumn
 import com.sanova.wms.ui.components.SanovaCard
+import com.sanova.wms.ui.components.SanovaChip
 import com.sanova.wms.ui.components.ScreenScaffold
+import com.sanova.wms.ui.components.SecondaryButton
 import com.sanova.wms.ui.components.SectionTitle
+import com.sanova.wms.ui.components.SelectorOption
+import com.sanova.wms.ui.components.SelectorSheet
 import com.sanova.wms.ui.components.TileButton
+import com.sanova.wms.ui.components.TopBarIcon
 import com.sanova.wms.ui.components.errorText
 import com.sanova.wms.ui.nav.Routes
+import com.sanova.wms.ui.nav.navigateToTab
+import com.sanova.wms.ui.theme.SanovaColors
+import com.sanova.wms.ui.theme.SanovaIcons
 import com.sanova.wms.ui.theme.Spacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -93,39 +90,35 @@ import kotlinx.coroutines.launch
 class HomeViewModel @Inject constructor(
     val session: SessionManager,
     private val receiptRepo: ReceiptRepository,
-    private val catalog: CatalogRepository,
+    catalog: CatalogRepository,
     private val notifications: NotificationRepository,
+    db: SanovaDatabase,
     connectivity: Connectivity,
 ) : ViewModel() {
     private val active = session.active
     private val aid = active?.account?.id ?: ""
     private val wid = active?.warehouse?.warehouseId ?: ""
+    private val teamLeader = active?.isTeamLeader == true
     val online = connectivity.online
     val receipts = receiptRepo.receipts(aid, wid).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val cursor = catalog.cursor(wid).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-    val unread = notifications.observe(aid, wid).map { list -> list.count { it.readAt == null } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-    var refreshing by mutableStateOf(false)
-        private set
-    var refreshError by mutableStateOf<String?>(null)
-        private set
 
-    fun refresh() {
-        if (refreshing) return
-        viewModelScope.launch {
-            refreshing = true
-            refreshError = when (val r = catalog.pull(wid)) {
-                PullResult.Success -> null
-                PullResult.Offline -> "OFFLINE"
-                PullResult.NotSignedIn -> "SESSION_EXPIRED"
-                is PullResult.Failed -> r.code
-            }
-            if (refreshError == null) notifications.refresh(wid)
-            refreshing = false
-        }
+    /**
+     * Số trên chuông = số "Chưa đọc (n)" ở màn Thông báo. Mở màn Thông báo không làm giảm; chỉ giảm khi người dùng mở
+     * từng thông báo (hoặc chọn "Đọc tất cả"). Nhân viên: phiếu chờ đồng bộ trên máy cũng tính là chưa đọc, như màn Thông báo.
+     */
+    val unread = combine(notifications.observe(aid, wid), db.receipts().pending(aid, wid)) { items, pending ->
+        items.count { it.readAt == null } + if (teamLeader) 0 else pending.size
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+    private var lastNotificationPull = 0L
+
+    /** Tải thông báo mới khi về Trang chủ (tối đa một lần mỗi 30 giây) để số trên chuông theo kịp máy chủ. */
+    fun refreshNotifications() {
+        val now = System.currentTimeMillis()
+        if (!online.value || now - lastNotificationPull < 30_000) return
+        lastNotificationPull = now
+        viewModelScope.launch { notifications.refresh(wid) }
     }
-
-    fun hasPin() = session.hasPin(aid)
 
     fun newReceipt(type: ReceiptType, onCreated: (String) -> Unit) {
         viewModelScope.launch { onCreated(receiptRepo.createDraft(type)) }
@@ -137,7 +130,6 @@ class HomeViewModel @Inject constructor(
 
     fun logout() = viewModelScope.launch { session.logout() }
     fun chooseWarehouse(id: String) = session.chooseWarehouse(id)
-    fun deleteDraft(localId: String) = viewModelScope.launch { receiptRepo.deleteDraft(localId) }
 }
 
 fun startReceipt(nav: NavController, type: ReceiptType, localId: String) {
@@ -150,81 +142,83 @@ fun startReceipt(nav: NavController, type: ReceiptType, localId: String) {
     )
 }
 
+/** Thanh tiêu đề trang chủ: chuông thông báo (badge số chưa đọc) + tải dữ liệu (M002/M010). */
+@Composable
+private fun HomeActions(nav: NavController, unread: Int) {
+    TopBarIcon(SanovaIcons.Bell,
+        if (unread > 0) stringResource(R.string.cd_open_notifications_unread, unread.toString()) else stringResource(R.string.cd_open_notifications),
+        onClick = { nav.navigate(Routes.NOTIFICATIONS) },
+        badge = if (unread > 0) ({ CountBadge(unread, Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp)) }) else null)
+    TopBarIcon(SanovaIcons.DownloadData, stringResource(R.string.cd_download_data), onClick = { nav.navigate(Routes.LOADING_DATA) }, iconSize = 28.dp)
+}
+
 @Composable
 fun HomeScreen(nav: NavController, active: SessionState.Active, vm: HomeViewModel = hiltViewModel()) {
     val online by vm.online.collectAsState()
     val receipts by vm.receipts.collectAsState()
     val cursor by vm.cursor.collectAsState()
     val unread by vm.unread.collectAsState()
+    LaunchedEffect(online) { if (online) vm.refreshNotifications() }
     val local = receipts.filter { it.source == "LOCAL" }
     ScreenScaffold(
         title = stringResource(R.string.home_title, active.warehouse.code),
         onBack = null,
-        actions = {
-            IconButton(onClick = { nav.navigate(Routes.NOTIFICATIONS) }) {
-                BadgedBox(badge = { if (unread > 0) Badge { Text("$unread") } }) {
-                    Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.cd_open_notifications))
-                }
-            }
-            IconButton(onClick = { vm.refresh() }, enabled = !vm.refreshing) {
-                Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.cd_download_data))
-            }
-        },
+        actions = { HomeActions(nav, unread) },
     ) { padding ->
         PageColumn(padding) {
             item {
                 Text("${active.account.displayName} · ${stringResource(if (active.isTeamLeader) R.string.role_team_leader else R.string.role_employee)}",
-                    style = MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+                Spacer(Modifier.height(Spacing.lg))
                 DataStamp(cursor?.lastSuccessAt)
             }
             if (!online) item { OfflineBanner(savedAt = cursor?.lastSuccessAt) }
-            vm.refreshError?.let { code -> item { Banner(BannerKind.WARNING, stringResource(R.string.refresh_failed), errorText(code)) } }
-            if (!vm.hasPin()) item {
-                Banner(BannerKind.INFO, stringResource(R.string.home_pin_hint_title), stringResource(R.string.home_pin_hint),
-                    actionText = stringResource(R.string.home_pin_hint_action), onAction = { nav.navigate(Routes.PIN) })
-            }
             if (active.isTeamLeader) {
+                // M010
                 item { SectionTitle(stringResource(R.string.home_manage)) }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        TileButton(stringResource(R.string.uc_reconcile), Icons.Filled.FactCheck, { nav.navigate(Routes.RECON) }, Modifier.weight(1f))
-                        TileButton(stringResource(R.string.uc_shelves), Icons.Filled.ViewModule, { nav.navigate(Routes.SHELVES) }, Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        TileButton(stringResource(R.string.uc_reconcile), SanovaIcons.Reconcile, { nav.navigate(Routes.RECON) }, Modifier.weight(1f))
+                        TileButton(stringResource(R.string.uc_shelves), SanovaIcons.Shelf, { nav.navigate(Routes.SHELVES) }, Modifier.weight(1f), image = R.drawable.ic_shelf)
                     }
                 }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        TileButton(stringResource(R.string.uc_report), Icons.Filled.Assessment, { nav.navigate(Routes.REPORT) }, Modifier.weight(1f))
-                        TileButton(stringResource(R.string.uc_lookup), Icons.AutoMirrored.Filled.ManageSearch, { nav.navigate(Routes.LOOKUP) }, Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        TileButton(stringResource(R.string.uc_report), SanovaIcons.Report, { nav.navigate(Routes.REPORT) }, Modifier.weight(1f))
+                        TileButton(stringResource(R.string.home_lookup_title), SanovaIcons.Search, { nav.navigateToTab(Routes.LOOKUP) }, Modifier.weight(1f))
                     }
                 }
                 item {
                     SanovaCard {
-                        Text(stringResource(R.string.home_scope), style = MaterialTheme.typography.titleMedium)
-                        KeyValue(stringResource(R.string.home_scope_warehouse), active.warehouse.name)
+                        Text(stringResource(R.string.home_scope), style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+                        Spacer(Modifier.height(Spacing.xs))
+                        KeyValue(stringResource(R.string.home_scope_warehouse), active.warehouse.code)
                         KeyValue(stringResource(R.string.home_scope_figures), stringResource(R.string.scope_on_shelf))
                     }
                 }
             } else {
+                // M002
                 item { SectionTitle(stringResource(R.string.home_operations)) }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        TileButton(stringResource(R.string.uc_inbound), Icons.Filled.MoveToInbox,
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        TileButton(stringResource(R.string.uc_inbound), SanovaIcons.Inbound,
                             { vm.newReceipt(ReceiptType.INBOUND) { startReceipt(nav, ReceiptType.INBOUND, it) } }, Modifier.weight(1f))
-                        TileButton(stringResource(R.string.uc_issue), Icons.Filled.Outbox,
+                        TileButton(stringResource(R.string.uc_issue), SanovaIcons.Outbound,
                             { vm.newReceipt(ReceiptType.ISSUE) { startReceipt(nav, ReceiptType.ISSUE, it) } }, Modifier.weight(1f))
                     }
                 }
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        TileButton(stringResource(R.string.uc_transfer), Icons.Filled.SwapHoriz,
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        TileButton(stringResource(R.string.uc_transfer), SanovaIcons.Transfer,
                             { vm.newReceipt(ReceiptType.TRANSFER) { startReceipt(nav, ReceiptType.TRANSFER, it) } }, Modifier.weight(1f))
-                        TileButton(stringResource(R.string.uc_return), Icons.AutoMirrored.Filled.Undo,
+                        TileButton(stringResource(R.string.uc_return), SanovaIcons.Return,
                             { vm.newReceipt(ReceiptType.RETURN) { startReceipt(nav, ReceiptType.RETURN, it) } }, Modifier.weight(1f))
                     }
                 }
                 item {
-                    NavRow(stringResource(R.string.uc_lookup), stringResource(R.string.home_lookup_hint), Icons.AutoMirrored.Filled.ManageSearch,
-                        onClick = { nav.navigate("lookupPush") })
+                    // M002: thẻ cách ô chức năng 16 dp (khoảng cách danh sách 12 + 4)
+                    NavRow(stringResource(R.string.home_lookup_title), stringResource(R.string.home_lookup_hint), SanovaIcons.Search,
+                        onClick = { nav.navigate("lookupPush") }, modifier = Modifier.padding(vertical = Spacing.xs))
                 }
                 item { SectionTitle(stringResource(R.string.home_device_receipts)) }
                 item {
@@ -232,29 +226,80 @@ fun HomeScreen(nav: NavController, active: SessionState.Active, vm: HomeViewMode
                         val pending = local.count { it.businessStatus == BusinessStatus.PENDING_SYNC.name }
                         val needs = local.count { it.businessStatus == BusinessStatus.NEEDS_ACTION.name }
                         val drafts = local.count { it.businessStatus == BusinessStatus.DRAFT.name }
-                        StatTile(pending, stringResource(R.string.status_pending), Modifier.weight(1f)) { nav.navigate(Routes.SYNC) }
-                        StatTile(needs, stringResource(R.string.status_needs_action), Modifier.weight(1f)) { nav.navigate(Routes.SYNC) }
+                        StatTile(pending, stringResource(R.string.status_pending), Modifier.weight(1f)) { nav.navigateToTab(Routes.SYNC) }
+                        StatTile(needs, stringResource(R.string.status_needs_action), Modifier.weight(1f), highlight = needs > 0) { nav.navigateToTab(Routes.SYNC) }
                         StatTile(drafts, stringResource(R.string.status_draft_plural), Modifier.weight(1f)) { nav.navigate(Routes.DEVICE_RECEIPTS) }
                     }
                 }
-                item {
-                    OutlinedButton(onClick = { nav.navigate(Routes.DEVICE_RECEIPTS) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.home_view_device_receipts))
+                item { LinkButton(stringResource(R.string.home_view_device_receipts), { nav.navigate(Routes.DEVICE_RECEIPTS) }, Modifier.fillMaxWidth()) }
+            }
+        }
+    }
+}
+
+/** Ô thống kê M002: 96 dp, bo 12, không viền; "Cần xử lý" nền #EEF2F4 khi có phiếu cần xử lý. Số Bold 24, nhãn R12. */
+@Composable
+private fun StatTile(count: Int, label: String, modifier: Modifier, highlight: Boolean = false, onClick: () -> Unit) {
+    SanovaCard(
+        modifier.heightIn(min = 96.dp),
+        onClick = onClick,
+        border = false,
+        containerColor = if (highlight) SanovaColors.NeutralContainer else SanovaColors.Surface,
+        contentPadding = PaddingValues(Spacing.md),
+    ) {
+        Text("$count", style = MaterialTheme.typography.headlineSmall, color = SanovaColors.OnSurface)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant)
+    }
+}
+
+/** M007/M013: đang tải dữ liệu mới; có thể quay lại trong khi tải. Tải xong tự quay về màn trước. */
+@HiltViewModel
+class LoadingDataViewModel @Inject constructor(session: SessionManager, private val refresher: CatalogRefresher) : ViewModel() {
+    val state = refresher.state
+
+    init {
+        refresher.start(session.active?.warehouse?.warehouseId ?: "")
+    }
+}
+
+@Composable
+fun LoadingDataScreen(nav: NavController, vm: LoadingDataViewModel = hiltViewModel()) {
+    val state by vm.state.collectAsState()
+    LaunchedEffect(state) { if (state == CatalogRefresher.State.Done) nav.popBackStack() }
+    ScreenScaffold(stringResource(R.string.loading_data_title), onBack = { nav.popBackStack() }, bottomBar = {
+        BottomBarSurface { SecondaryButton(stringResource(R.string.common_back), { nav.popBackStack() }, Modifier.fillMaxWidth()) }
+    }) { padding ->
+        PageColumn(padding, spacing = Spacing.lg) {
+            item {
+                SanovaCard {
+                    Text(stringResource(R.string.loading_list), style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+                    Spacer(Modifier.height(Spacing.sm))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.loading_received), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                            color = SanovaColors.OnSurfaceVariant)
+                        Text(stringResource(if (state == CatalogRefresher.State.Done) R.string.loading_done else R.string.loading_wait), Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface)
                     }
+                    Spacer(Modifier.height(Spacing.sm))
+                    if (state == CatalogRefresher.State.Running) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().height(4.dp), color = SanovaColors.Primary, trackColor = SanovaColors.NeutralContainer)
+                    } else {
+                        LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth().height(4.dp), color = SanovaColors.Primary,
+                            trackColor = SanovaColors.NeutralContainer, drawStopIndicator = {})
+                    }
+                }
+            }
+            item {
+                when (val s = state) {
+                    is CatalogRefresher.State.Failed -> Banner(BannerKind.WARNING, stringResource(R.string.refresh_failed), errorText(s.code))
+                    else -> Banner(BannerKind.INFO, stringResource(R.string.loading_no_result_title), stringResource(R.string.loading_no_result_message))
                 }
             }
         }
     }
 }
 
-@Composable
-private fun StatTile(count: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
-    SanovaCard(modifier, onClick = onClick) {
-        Text("$count", style = MaterialTheme.typography.titleLarge)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
+/** M005/M011: thông tin tài khoản, các dòng điều hướng và nút "Đăng xuất" viền. */
 @Composable
 fun AccountScreen(nav: NavController, active: SessionState.Active, vm: HomeViewModel = hiltViewModel()) {
     var confirmLogout by rememberSaveable { mutableStateOf(false) }
@@ -262,31 +307,33 @@ fun AccountScreen(nav: NavController, active: SessionState.Active, vm: HomeViewM
     var pickWarehouse by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     ScreenScaffold(stringResource(R.string.nav_account), onBack = null) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.lg) {
             item {
-                SanovaCard {
+                InfoCard {
                     KeyValue(stringResource(R.string.account_name), active.account.displayName)
                     KeyValue(stringResource(R.string.account_code), active.account.employeeCode)
                     KeyValue(stringResource(R.string.account_role), stringResource(if (active.isTeamLeader) R.string.role_team_leader else R.string.role_employee))
-                    KeyValue(stringResource(R.string.account_warehouse), active.warehouse.name)
+                    KeyValue(stringResource(R.string.account_warehouse), active.warehouse.code)
                 }
             }
             item {
-                NavRow(stringResource(R.string.account_offline_unlock), stringResource(if (vm.hasPin()) R.string.account_pin_set else R.string.account_pin_not_set),
-                    Icons.Filled.Lock, onClick = { nav.navigate(Routes.PIN) })
+                NavRow(stringResource(R.string.account_offline_unlock), stringResource(R.string.account_offline_unlock_hint), SanovaIcons.User,
+                    onClick = { nav.navigate(Routes.PIN) })
             }
-            if (!active.isTeamLeader) item {
-                NavRow(stringResource(R.string.home_device_receipts), stringResource(R.string.account_device_receipts_hint), Icons.Filled.ReceiptLong,
+            item {
+                NavRow(stringResource(R.string.home_device_receipts), stringResource(R.string.account_device_receipts_hint), SanovaIcons.Save,
                     onClick = { nav.navigate(Routes.DEVICE_RECEIPTS) })
             }
             if (active.warehouses.size > 1) item {
-                NavRow(stringResource(R.string.account_switch_warehouse), active.warehouse.code, Icons.Filled.Warehouse, onClick = { pickWarehouse = true })
+                NavRow(stringResource(R.string.account_switch_warehouse), active.warehouse.code, SanovaIcons.Home, onClick = { pickWarehouse = true })
             }
-            item { NavRow(stringResource(R.string.account_language), stringResource(R.string.account_language_hint), Icons.Filled.Language, onClick = { nav.navigate(Routes.LANGUAGE) }) }
             item {
-                OutlinedButton(onClick = {
+                NavRow(stringResource(R.string.account_language), currentLanguageLabel(), SanovaIcons.User, onClick = { nav.navigate(Routes.LANGUAGE) })
+            }
+            item {
+                SecondaryButton(stringResource(R.string.account_logout), onClick = {
                     scope.launch { unsynced = vm.unsyncedCount(); confirmLogout = true }
-                }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.account_logout)) }
+                }, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -300,9 +347,9 @@ fun AccountScreen(nav: NavController, active: SessionState.Active, vm: HomeViewM
         )
     }
     if (pickWarehouse) {
-        com.sanova.wms.ui.components.SelectorSheet(
+        SelectorSheet(
             title = stringResource(R.string.account_switch_warehouse),
-            options = active.warehouses.map { com.sanova.wms.ui.components.SelectorOption(it.warehouseId, it.name, it.code) },
+            options = active.warehouses.map { SelectorOption(it.warehouseId, it.name, it.code) },
             selectedId = active.warehouse.warehouseId,
             onSelect = { pickWarehouse = false; vm.chooseWarehouse(it.id) },
             onDismiss = { pickWarehouse = false },
@@ -310,63 +357,68 @@ fun AccountScreen(nav: NavController, active: SessionState.Active, vm: HomeViewM
     }
 }
 
+/** Tên ngôn ngữ đang dùng (M005: "Tiếng Việt"). */
+@Composable
+private fun currentLanguageLabel(): String {
+    val tags = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    return stringResource(
+        when {
+            tags.isEmpty() -> R.string.language_system
+            tags.startsWith("vi") -> R.string.language_vi
+            else -> R.string.language_en
+        },
+    )
+}
+
 @Composable
 fun LanguageScreen(onBack: () -> Unit) {
     val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
     val options = listOf("" to R.string.language_system, "vi" to R.string.language_vi, "en" to R.string.language_en)
     ScreenScaffold(stringResource(R.string.account_language), onBack = onBack) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.sm) {
             options.forEach { (tag, label) ->
                 item {
                     val selected = if (tag.isEmpty()) current.isEmpty() else current.startsWith(tag)
                     SanovaCard(Modifier.selectable(selected, role = Role.RadioButton) {
                         AppCompatDelegate.setApplicationLocales(if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag))
-                    }) {
+                    }, selected = selected) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
-                            RadioButton(selected = selected, onClick = null)
+                            RadioButton(selected = selected, onClick = null, colors = RadioButtonDefaults.colors(selectedColor = SanovaColors.Primary))
                             Spacer(Modifier.size(Spacing.sm))
-                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = SanovaColors.OnSurface)
                         }
                     }
                 }
             }
-            item { Text(stringResource(R.string.language_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
+/** M006/M012: banner ngoại tuyến, chip "Bản nháp" / "Chờ đồng bộ", danh sách thẻ phiếu. */
 @Composable
 fun DeviceReceiptsScreen(nav: NavController, vm: HomeViewModel = hiltViewModel()) {
     val receipts by vm.receipts.collectAsState()
     val online by vm.online.collectAsState()
     val cursor by vm.cursor.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     val local = receipts.filter { it.source == "LOCAL" }
     val drafts = local.filter { it.businessStatus == BusinessStatus.DRAFT.name }
     val pending = local.filter { it.businessStatus == BusinessStatus.PENDING_SYNC.name }
     ScreenScaffold(stringResource(R.string.home_device_receipts), onBack = { nav.popBackStack() }) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.sm) {
             if (!online) item { OfflineBanner(savedAt = cursor?.lastSuccessAt) }
             item {
-                TabRow(selectedTabIndex = tab) {
-                    Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.device_tab_drafts, drafts.size)) })
-                    Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.device_tab_pending, pending.size)) })
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SanovaChip(stringResource(R.string.device_tab_drafts), tab == 0, { tab = 0 })
+                    SanovaChip(stringResource(R.string.device_tab_pending), tab == 1, { tab = 1 })
                 }
             }
             val list: List<ReceiptEntity> = if (tab == 0) drafts else pending
-            if (list.isEmpty()) item { EmptyState(Icons.Outlined.Description, stringResource(R.string.device_empty), null) }
-            items(list.size) { i ->
+            if (list.isEmpty()) item { EmptyState(SanovaIcons.Save, stringResource(R.string.device_empty), null) }
+            items(list.size, key = { list[it].localId }) { i ->
                 val r = list[i]
-                ReceiptCard(r, showCreator = false, onClick = { openReceipt(nav, r) }, onDelete = if (r.businessStatus == BusinessStatus.DRAFT.name) ({ deleteId = r.localId }) else null)
+                ReceiptCard(r, showCreator = true, onClick = { openReceipt(nav, r) })
             }
         }
     }
-    deleteId?.let { id ->
-        ConfirmDialog(stringResource(R.string.draft_delete_title), stringResource(R.string.draft_delete_message), stringResource(R.string.draft_delete),
-            onConfirm = { vm.deleteDraft(id); deleteId = null }, onDismiss = { deleteId = null }, destructive = true)
-    }
 }
-
-@Composable
-fun ArrowCompareIcon() = Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null)

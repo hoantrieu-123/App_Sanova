@@ -28,7 +28,12 @@ data class Projection(
     /** Box đã nằm trong một phiếu xuất/điều chuyển chờ trên máy → không cho chọn lần nữa. */
     val lockedBy: Map<String, String>,
 ) {
-    fun byCode(code: String): ProjectedBox? = boxes.values.firstOrNull { it.box.boxCode == code }
+    /** Chỉ mục theo mã box, dựng một lần cho mỗi projection (trước đây mỗi lần tra phải quét toàn bộ box). Giữ box đầu tiên nếu trùng mã. */
+    private val codeIndex: Map<String, ProjectedBox> by lazy {
+        HashMap<String, ProjectedBox>(boxes.size * 2).also { m -> boxes.values.forEach { m.putIfAbsent(it.box.boxCode, it) } }
+    }
+
+    fun byCode(code: String): ProjectedBox? = codeIndex[code]
     fun free(location: LocationEntity): Int = location.capacitySlots - (occupancy[location.id] ?: location.occupiedSlots)
 }
 

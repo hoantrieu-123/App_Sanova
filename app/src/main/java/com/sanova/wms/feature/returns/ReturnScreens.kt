@@ -6,34 +6,31 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -68,12 +65,15 @@ import com.sanova.wms.ui.components.BottomActions
 import com.sanova.wms.ui.components.ConfirmDialog
 import com.sanova.wms.ui.components.DateInput
 import com.sanova.wms.ui.components.Fmt
+import com.sanova.wms.ui.components.InfoCard
 import com.sanova.wms.ui.components.KeyValue
 import com.sanova.wms.ui.components.LoadingBlock
 import com.sanova.wms.ui.components.NumberInput
 import com.sanova.wms.ui.components.OfflineBanner
 import com.sanova.wms.ui.components.PageColumn
+import com.sanova.wms.ui.components.Pill
 import com.sanova.wms.ui.components.SanovaCard
+import com.sanova.wms.ui.components.SanovaChip
 import com.sanova.wms.ui.components.ScentBoxIcon
 import com.sanova.wms.ui.components.ScreenScaffold
 import com.sanova.wms.ui.components.SectionTitle
@@ -85,6 +85,8 @@ import com.sanova.wms.ui.components.UnsavedChangesDialog
 import com.sanova.wms.ui.components.errorText
 import com.sanova.wms.ui.components.pcsText
 import com.sanova.wms.ui.nav.Routes
+import com.sanova.wms.ui.theme.SanovaColors
+import com.sanova.wms.ui.theme.SanovaIcons
 import com.sanova.wms.ui.theme.Spacing
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -93,6 +95,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -168,11 +172,16 @@ class ReturnViewModel @Inject constructor(
     var newCodeInput by mutableStateOf("")
     var destinationId by mutableStateOf<String?>(null)
     var lineNote by mutableStateOf("")
-    var lineErrors by mutableStateOf<Map<String, Issue>>(emptyMap())
-        private set
     var issues by mutableStateOf<List<Issue>>(emptyList())
         private set
     private val issueRefs = mutableMapOf<String, String>()
+    /** Dòng duy nhất của form trong phiếu (giữ id khi mở lại nháp để ghi đè đúng dòng). */
+    private var ownLineId: String = UUID.randomUUID().toString()
+    private var newContainerId: String = UUID.randomUUID().toString()
+    private var restoreLine: ReceiptLineEntity? = null
+    private var attached = false
+    private var lastSearchedCode: String? = null
+    private var searchJob: Job? = null
     private var loaded = false
     private var persistJob: Job? = null
 
@@ -187,7 +196,24 @@ class ReturnViewModel @Inject constructor(
     fun issueRef(issueLineId: String?): String? = issueLineId?.let { id -> issueRefs[id] ?: cachedIssueLines.value.firstOrNull { it.issueLineId == id }?.receiptNumber }
 
     fun onCodeScanned(hits: List<ScanHit>) {
-        hits.firstOrNull()?.let { codeInput = it.code; search() }
+        val raw = hits.firstOrNull()?.code ?: return
+        searchJob?.cancel()
+        codeInput = BoxCode.parseOrNull(raw)?.value ?: raw
+        lastSearchedCode = BoxCode.parseOrNull(raw)?.value
+        search()
+    }
+
+    /** Gõ mã box: tự tìm dòng xuất khi mã hợp lệ (sau 0,6 giây ngừng gõ); mockup không có nút "Tìm". */
+    fun onCodeInput(v: String) {
+        codeInput = v.uppercase().take(16)
+        searchJob?.cancel()
+        val code = BoxCode.parseOrNull(codeInput)?.value ?: return
+        if (code == lastSearchedCode) return
+        searchJob = viewModelScope.launch {
+            delay(600)
+            lastSearchedCode = code
+            search()
+        }
     }
 
     fun search() = viewModelScope.launch {
@@ -198,7 +224,8 @@ class ReturnViewModel @Inject constructor(
         searching = true
         val proj = projection.value
         val draft = repo.linesNow(localId)
-        fun pending(id: String) = (proj?.pendingReturned?.get(id) ?: 0) + draft.filter { it.originalIssueLineId == id }.sumOf { it.actualPcs }
+        fun pending(id: String) = (proj?.pendingReturned?.get(id) ?: 0) +
+            draft.filter { it.originalIssueLineId == id && it.lineId != ownLineId }.sumOf { it.actualPcs }
         val productCodes = products.value.associate { it.id to it.canonicalCode }
         val deptNames = departments.value.associate { it.id to it.name }
         val list: List<ReturnCandidate>? = when (val r = online.returnable(wid, code)) {
@@ -223,18 +250,28 @@ class ReturnViewModel @Inject constructor(
         searching = false
         list?.forEach { issueRefs[it.issueLineId] = it.receiptNumber }
         candidates = list?.sortedByDescending { it.issueDate }
-        candidates?.filter { it.remainingPcs > 0 }?.singleOrNull()?.let { choose(it) }
+        val saved = restoreLine
+        restoreLine = null
+        // Mở lại nháp: chọn đúng dòng xuất đã lưu rồi điền lại dữ liệu; không có thì tự chọn khi chỉ còn một dòng xuất hoàn được.
+        val match = saved?.let { s -> candidates?.firstOrNull { it.issueLineId == s.originalIssueLineId }?.let { it to s } }
+        if (match != null) {
+            choose(match.first)
+            applySaved(match.second)
+        } else candidates?.filter { it.remainingPcs > 0 }?.singleOrNull()?.let { choose(it) }
     }
 
     fun choose(c: ReturnCandidate) {
         chosen = c
         resetLine()
+        // Mặc định Hàng lẻ, nhận về thùng gốc khi thùng gốc đang không ở trên kệ; người dùng đổi được.
+        mode = ReturnMode.LOOSE
+        if (originalBlocker(c) == null) kind = ContainerKind.ORIGINAL
         // Mặc định bộ phận hoàn = bộ phận đã nhận ở dòng xuất gốc; người dùng vẫn đổi được.
         if (receipt.value?.departmentId == null && c.departmentId != null) setDepartment(c.departmentId)
     }
 
     private fun resetLine() {
-        mode = null; pcsInput = ""; kind = null; containerBoxId = null; newCodeInput = ""; destinationId = null; lineNote = ""; lineErrors = emptyMap()
+        mode = null; pcsInput = ""; kind = null; containerBoxId = null; newCodeInput = ""; destinationId = null; lineNote = ""
     }
 
     fun originalBox(c: ReturnCandidate): ProjectedBox? = projection.value?.boxes?.get(c.boxId)
@@ -242,7 +279,7 @@ class ReturnViewModel @Inject constructor(
     /** null = dùng được thùng gốc; khác null = lý do (string res). */
     fun originalBlocker(c: ReturnCandidate): Int? = when {
         originalBox(c)?.onShelf == true -> R.string.return_original_on_shelf
-        lines.value.any { it.containerKind == ContainerKind.ORIGINAL.name && it.sourceBoxId == c.boxId } -> R.string.return_original_used
+        otherLines().any { it.containerKind == ContainerKind.ORIGINAL.name && it.sourceBoxId == c.boxId } -> R.string.return_original_used
         else -> null
     }
 
@@ -266,7 +303,7 @@ class ReturnViewModel @Inject constructor(
     fun pcs(): Int = pcsInput.toIntOrNull() ?: 0
 
     private fun addingInto(boxId: String): Int =
-        lines.value.filter { it.containerKind == ContainerKind.EXISTING.name && it.containerBoxId == boxId }.sumOf { it.actualPcs }
+        otherLines().filter { it.containerKind == ContainerKind.EXISTING.name && it.containerBoxId == boxId }.sumOf { it.actualPcs }
 
     fun roomIn(pb: ProjectedBox): Int = pb.box.packSize - pb.box.onShelfPcs - addingInto(pb.box.id)
 
@@ -281,7 +318,7 @@ class ReturnViewModel @Inject constructor(
 
     fun destinationOptions(c: ReturnCandidate): List<DestOption> {
         val p = projection.value
-        val draftSlots = lines.value.filter { it.containerKind != ContainerKind.EXISTING.name }.groupingBy { it.destLocationId }.eachCount()
+        val draftSlots = otherLines().filter { it.containerKind != ContainerKind.EXISTING.name }.groupingBy { it.destLocationId }.eachCount()
         return locations.value.map { l ->
             val free = (p?.free(l) ?: (l.capacitySlots - l.occupiedSlots)) - (draftSlots[l.id] ?: 0)
             val allowed = l.allowedProductIds.isBlank() || c.productId in l.allowedProductIds.split(',')
@@ -294,8 +331,15 @@ class ReturnViewModel @Inject constructor(
         }
     }
 
-    fun addLine() = viewModelScope.launch {
-        val c = chosen ?: return@launch
+    /** Các dòng khác của phiếu (nháp cũ có nhiều dòng); dòng của form không tính vào chỗ trống/thùng/PCS đang chờ. */
+    private fun otherLines(): List<ReceiptLineEntity> = lines.value.filter { it.lineId != ownLineId }
+
+    /**
+     * Lỗi của dòng hoàn đang soạn. Tính lại theo dữ liệu hiện tại mỗi lần vẽ, nên người dùng sửa ô nào thì lỗi ô đó mất ngay
+     * (trước đây lỗi chỉ tính khi bấm "Thêm dòng hoàn" và còn nguyên sau khi sửa).
+     */
+    fun lineIssues(): Map<String, Issue> {
+        val c = chosen ?: return emptyMap()
         val errs = mutableMapOf<String, Issue>()
         val m = mode
         val k = kind
@@ -303,9 +347,6 @@ class ReturnViewModel @Inject constructor(
         if (m == null) errs["mode"] = Issue("RETURN_MODE_REQUIRED", "mode")
         if (pcs <= 0) errs["pcs"] = Issue(ErrorCodes.INVALID_QUANTITY, "pcs")
         else if (pcs > c.remainingPcs) errs["pcs"] = Issue(ErrorCodes.RETURN_EXCEEDS_ISSUED, "pcs", params = mapOf("remainingPcs" to "${c.remainingPcs}"))
-        var dest: LocationEntity? = null
-        var containerId: String? = null
-        var newCode: String? = null
         val product = products.value.firstOrNull { it.id == c.productId }
         when (k) {
             null -> errs["container"] = Issue("CONTAINER_REQUIRED", "container")
@@ -318,9 +359,7 @@ class ReturnViewModel @Inject constructor(
                 if (pb == null || !pb.onShelf) errs["container"] = Issue("CONTAINER_REQUIRED", "container")
                 else {
                     if (pcs > roomIn(pb)) errs["pcs"] = Issue(ErrorCodes.CONTAINER_OVERFLOW, "pcs")
-                    containerId = pb.box.id
-                    dest = locations.value.firstOrNull { it.id == pb.box.locationId }
-                    if (dest == null) errs["container"] = Issue("LOCATION_REQUIRED", "container")
+                    if (locations.value.none { it.id == pb.box.locationId }) errs["container"] = Issue("LOCATION_REQUIRED", "container")
                 }
             }
             ContainerKind.NEW -> {
@@ -329,12 +368,10 @@ class ReturnViewModel @Inject constructor(
                     parsed == null -> errs["newCode"] = Issue(ErrorCodes.INVALID_BOX_CODE, "newCode")
                     product != null && parsed.prefix != product.boxPrefix ->
                         errs["newCode"] = Issue(ErrorCodes.BOX_PREFIX_MISMATCH, "newCode", params = mapOf("code" to parsed.value, "prefix" to product.boxPrefix))
-                    projection.value?.byCode(parsed.value) != null || lines.value.any { it.newBoxCode == parsed.value } ->
+                    projection.value?.byCode(parsed.value) != null || otherLines().any { it.newBoxCode == parsed.value } ->
                         errs["newCode"] = Issue(ErrorCodes.BOX_CODE_EXISTS, "newCode", params = mapOf("code" to parsed.value))
-                    else -> newCode = parsed.value
                 }
                 if (pcs > c.packSize) errs["pcs"] = Issue(ErrorCodes.CONTAINER_OVERFLOW, "pcs")
-                containerId = UUID.randomUUID().toString()
             }
         }
         if (k == ContainerKind.ORIGINAL || k == ContainerKind.NEW) {
@@ -345,25 +382,69 @@ class ReturnViewModel @Inject constructor(
                 opt.reason == R.string.location_product_not_allowed -> errs["destination"] = Issue(ErrorCodes.PRODUCT_NOT_ALLOWED, "destination", params = mapOf("location" to opt.location.code))
                 opt.reason != null -> errs["destination"] = Issue(ErrorCodes.LOCATION_FULL, "destination",
                     params = mapOf("location" to opt.location.code, "free" to "${opt.free.coerceAtLeast(0)}", "need" to "1"))
-                else -> dest = opt.location
             }
         }
         if (m == ReturnMode.FULL_BOX && (fullBoxBlocker(c) != null || pcs != c.issuedPcs || k != ContainerKind.ORIGINAL)) {
             errs["mode"] = Issue("FULL_BOX_NOT_AVAILABLE", "mode")
         }
-        lineErrors = errs
-        val d = dest
-        if (errs.isNotEmpty() || m == null || k == null || d == null) return@launch
+        return errs
+    }
+
+    /** Dòng hoàn dựng từ dữ liệu đang nhập (thẻ "Thông tin box" và bản lưu nháp dùng chung); null khi chưa có box. */
+    fun previewLine(): ReceiptLineEntity? {
+        val c = chosen ?: return null
+        val k = kind
+        val existing = if (k == ContainerKind.EXISTING) containerBoxId?.let { projection.value?.boxes?.get(it) } else null
+        val dest = when (k) {
+            null -> null
+            ContainerKind.EXISTING -> existing?.box?.locationId?.let { id -> locations.value.firstOrNull { it.id == id } }
+            else -> destinationId?.let { id -> locations.value.firstOrNull { it.id == id } }
+        }
         val src = originalBox(c)?.box
-        repo.addReturnLine(localId, ReceiptLineEntity(
-            lineId = UUID.randomUUID().toString(), receiptLocalId = localId, groupId = null, lineNo = 0, productId = c.productId,
+        return ReceiptLineEntity(
+            lineId = ownLineId, receiptLocalId = localId, groupId = null, lineNo = 0, productId = c.productId,
             productCode = c.productCode, boxId = null, boxCode = c.boxCode, batchId = src?.batchId, receivedDate = src?.receivedDate,
             externalBatchCode = src?.externalBatchCode, shelvedDate = null, sourceLocationId = null, sourceLocationCode = null,
-            destLocationId = d.id, destLocationCode = d.code, packSize = c.packSize, actualPcs = pcs, returnMode = m.name,
-            originalIssueLineId = c.issueLineId, sourceBoxId = c.boxId, containerKind = k.name, containerBoxId = containerId, newBoxCode = newCode,
+            destLocationId = dest?.id, destLocationCode = dest?.code, packSize = c.packSize, actualPcs = pcs(), returnMode = mode?.name,
+            originalIssueLineId = c.issueLineId, sourceBoxId = c.boxId, containerKind = k?.name,
+            containerBoxId = when (k) { ContainerKind.EXISTING -> existing?.box?.id; ContainerKind.NEW -> newContainerId; else -> null },
+            newBoxCode = if (k == ContainerKind.NEW) BoxCode.parseOrNull(newCodeInput)?.value else null,
             boxVersion = null, afterOperationId = null, note = lineNote.trim().ifEmpty { null }, errorCode = null, errorMessage = null,
-        ))
-        candidates = null; chosen = null; codeInput = ""; resetLine()
+        )
+    }
+
+    /**
+     * Gọi một lần từ màn form. Mở lại nháp: khôi phục box và dữ liệu đã nhập từ dòng đã lưu. Sau đó mọi thay đổi được lưu tự động
+     * (0,3 giây sau lần sửa cuối) vào đúng một dòng của phiếu — không còn bước "Thêm dòng hoàn".
+     */
+    fun attachForm() {
+        if (attached) return
+        attached = true
+        viewModelScope.launch {
+            receipt.first { it != null }
+            repo.linesNow(localId).firstOrNull()?.let { saved ->
+                ownLineId = saved.lineId
+                if (saved.containerKind == ContainerKind.NEW.name) saved.containerBoxId?.let { newContainerId = it }
+                restoreLine = saved
+                codeInput = saved.boxCode
+                lastSearchedCode = saved.boxCode
+                search().join()
+            }
+            snapshotFlow { previewLine() }.drop(1).collectLatest { line ->
+                delay(300)
+                if (line != null) repo.saveReturnLine(localId, line)
+            }
+        }
+    }
+
+    private fun applySaved(l: ReceiptLineEntity) {
+        mode = l.returnMode?.let { m -> ReturnMode.entries.firstOrNull { it.name == m } }
+        pcsInput = l.actualPcs.takeIf { it > 0 }?.toString() ?: ""
+        kind = l.containerKind?.let { k -> ContainerKind.entries.firstOrNull { it.name == k } }
+        containerBoxId = if (kind == ContainerKind.EXISTING) l.containerBoxId else null
+        newCodeInput = if (kind == ContainerKind.NEW) l.newBoxCode ?: "" else ""
+        destinationId = if (kind == ContainerKind.EXISTING) null else l.destLocationId
+        lineNote = l.note ?: ""
     }
 
     fun removeLine(lineId: String) = viewModelScope.launch { repo.deleteLines(localId, listOf(lineId)) }
@@ -382,6 +463,7 @@ class ReturnViewModel @Inject constructor(
     fun flush(then: () -> Unit) = viewModelScope.launch {
         persistJob?.cancel()
         if (loaded) repo.updateDraft(localId) { it.copy(reason = reason) }
+        previewLine()?.let { repo.saveReturnLine(localId, it) }
         then()
     }
 
@@ -400,18 +482,8 @@ class ReturnViewModel @Inject constructor(
 }
 
 @Composable
-private fun ChoiceCard(title: String, subtitle: String?, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    SanovaCard(onClick = if (enabled) onClick else null, selected = selected) {
-        Text(title, style = MaterialTheme.typography.titleMedium,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall,
-            color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable
 private fun FieldError(issue: Issue?) {
-    if (issue != null) Text(errorText(issue.code, issue.params), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    if (issue != null) Text(errorText(issue.code, issue.params), color = SanovaColors.Error, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -422,31 +494,50 @@ fun containerText(l: ReceiptLineEntity, existingCode: String?): String = when (l
     else -> "—"
 }
 
+/** "T006 / Tầng 1" như mockup. */
+private fun LocationEntity.label() = "$shelfCode / $tierName"
+
+/**
+ * Thẻ dòng hoàn (M089/M090): icon thùng, mã + sản phẩm, badge tình trạng hàng; vị trí nhận; "Hoàn một phần"/"Nguyên box" và PCS.
+ * Nhấn giữ để xóa dòng khi còn ở form.
+ */
 @Composable
-private fun ReturnLineCard(l: ReceiptLineEntity, vm: ReturnViewModel, onDelete: (() -> Unit)?) {
+private fun ReturnLineCard(l: ReceiptLineEntity, vm: ReturnViewModel, condition: String, onLongClick: (() -> Unit)? = null) {
     val existing = l.containerBoxId?.let { vm.projection.value?.boxes?.get(it)?.box?.boxCode }
-    SanovaCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ScentBoxIcon(l.productCode)
-            Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                Text("${l.boxCode} · ${l.productCode}", style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(if (l.returnMode == ReturnMode.FULL_BOX.name) R.string.return_mode_full else R.string.return_mode_loose) +
-                    " · " + containerText(l, existing), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.return_to_location, l.destLocationCode ?: "—"), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                vm.issueRef(l.originalIssueLineId)?.let {
-                    Text(stringResource(R.string.return_from_issue, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                l.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    val loc = vm.locations.value.firstOrNull { it.id == l.destLocationId }
+    SanovaCard(onLongClick = onLongClick, contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.md, bottom = Spacing.lg)) {
+        Row(verticalAlignment = Alignment.Top) {
+            ScentBoxIcon(l.productCode, Modifier.padding(top = Spacing.xs))
+            Spacer(Modifier.width(Spacing.md))
+            Column(Modifier.weight(1f)) {
+                Text(l.boxCode, style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+                Text(l.productCode, style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant)
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(pcsText(l.actualPcs), style = MaterialTheme.typography.titleSmall)
-                if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, stringResource(R.string.common_delete)) }
-            }
+            Pill(condition)
         }
+        Spacer(Modifier.height(10.dp))
+        Text(loc?.label() ?: l.destLocationCode ?: "—", style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant)
+        if (l.containerKind != ContainerKind.ORIGINAL.name) {
+            Text(containerText(l, existing), style = MaterialTheme.typography.bodySmall, color = SanovaColors.OnSurfaceVariant)
+        }
+        Spacer(Modifier.height(Spacing.xs))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(if (l.returnMode == ReturnMode.FULL_BOX.name) R.string.return_mode_full else R.string.return_mode_partial),
+                style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface, modifier = Modifier.weight(1f))
+            Text(if (l.actualPcs > 0) pcsText(l.actualPcs) else "—", style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
+        }
+        l.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SanovaColors.Error) }
     }
 }
 
+/** Nhãn tình trạng hàng (mockup "Tình trạng hàng"): xác nhận đủ điều kiện lên kệ là điều kiện bắt buộc của phiếu hoàn. */
+@Composable
+private fun conditionLabel(confirmed: Boolean) = stringResource(if (confirmed) R.string.return_condition_ok else R.string.return_condition_pending)
+
+/**
+ * M084 (Hàng lẻ) / M085 (Nguyên box) / M096 (lỗi): Người lập; Mã box tham chiếu (tự tìm dòng xuất khi đủ mã); chip hình thức hoàn;
+ * Sản phẩm, Quy cách gốc, Số box nguyên | PCS lẻ thực trả; thùng nhận; Kệ nhận | Tầng nhận; Bộ phận trả; Tình trạng hàng; Lý do hoàn.
+ */
 @Composable
 fun ReturnFormScreen(nav: NavController, vm: ReturnViewModel = hiltViewModel()) {
     val r by vm.receipt.collectAsState()
@@ -458,201 +549,228 @@ fun ReturnFormScreen(nav: NavController, vm: ReturnViewModel = hiltViewModel()) 
     var leaving by rememberSaveable { mutableStateOf(false) }
     var submitted by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    ScanResultEffect(nav) { vm.onCodeScanned(it) }
+    var shelfPick by rememberSaveable { mutableStateOf<String?>(null) }
+    ScanResultEffect(nav) { hits -> vm.onCodeScanned(hits) }
+    // Khôi phục nháp + bật lưu tự động dòng hoàn (một lần cho màn này).
+    LaunchedEffect(Unit) { vm.attachForm() }
     val back: () -> Unit = { if (vm.isEmptyDraft()) vm.discard { nav.popBackStack() } else leaving = true }
     BackHandler(onBack = back)
     val receipt = r ?: return
     val headerOk = receipt.departmentId != null && vm.reason.isNotBlank() && receipt.eligibilityConfirmed
+    val c = vm.chosen
+    // Lỗi chỉ hiện sau khi bấm "Đối chiếu", nhưng luôn tính theo dữ liệu hiện tại: sửa xong là hết lỗi.
+    val e = if (submitted) vm.lineIssues() else emptyMap()
     ScreenScaffold(stringResource(R.string.uc_return), onBack = back, bottomBar = {
         BottomActions(stringResource(R.string.common_review), {
             submitted = true
-            if (headerOk && lines.isNotEmpty()) vm.flush { nav.navigate(Routes.returnReview(vm.localId)) }
-        }, primaryEnabled = lines.isNotEmpty(), secondaryText = stringResource(R.string.common_save_draft),
-            onSecondary = { vm.flush { nav.popBackStack(Routes.HOME, false) } },
-            hint = when {
-                lines.isEmpty() -> stringResource(R.string.return_add_line_hint)
-                submitted && !headerOk -> stringResource(R.string.return_header_incomplete)
-                else -> null
-            })
+            val lineOk = if (vm.chosen != null) vm.lineIssues().isEmpty() else lines.isNotEmpty()
+            if (headerOk && lineOk) vm.flush { nav.navigate(Routes.returnReview(vm.localId)) }
+        }, primaryEnabled = vm.chosen != null || lines.isNotEmpty(), secondaryText = stringResource(R.string.common_save_draft),
+            onSecondary = { vm.flush { nav.navigate(Routes.draftSaved(vm.localId)) { popUpTo(Routes.HOME) } } })
     }) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.lg) {
             if (!online) item { OfflineBanner(savedAt = cursor?.lastSuccessAt) }
             item {
-                Text(stringResource(R.string.receipt_creator_readonly, vm.creator), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.receipt_creator_readonly, vm.creator), style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant)
+                if (c != null) {
+                    val fullBlock = vm.fullBoxBlocker(c)
+                    Spacer(Modifier.height(Spacing.xs))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SanovaChip(stringResource(R.string.return_mode_loose), vm.mode == ReturnMode.LOOSE, { vm.chooseMode(ReturnMode.LOOSE) }, Modifier.weight(1f))
+                        SanovaChip(stringResource(R.string.return_mode_full), vm.mode == ReturnMode.FULL_BOX,
+                            { if (fullBlock == null) vm.chooseMode(ReturnMode.FULL_BOX) }, Modifier.weight(1f))
+                    }
+                    fullBlock?.let { if (vm.mode == ReturnMode.FULL_BOX) Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = SanovaColors.Error) }
+                    FieldError(e["mode"])
+                }
+            }
+            if (c != null) item {
+                TextInput(stringResource(R.string.field_product), c.productCode.ifEmpty { "—" }, {}, required = true, readOnly = true)
+            }
+            item {
+                TextInput(stringResource(R.string.field_box_code_return), vm.codeInput, { vm.onCodeInput(it) }, required = true,
+                    error = vm.searchError?.let { errorText(it) } ?: if (submitted && lines.isEmpty() && c == null) stringResource(R.string.return_err_box) else null,
+                    trailingPadding = 0.dp,
+                    trailing = {
+                        IconButton(onClick = { nav.navigate(Routes.scan(ScanPurpose.RETURN_BOX.name)) }, modifier = Modifier.size(48.dp)) {
+                            Icon(SanovaIcons.QrScan, contentDescription = stringResource(R.string.cd_scan_box), tint = SanovaColors.OnSurface)
+                        }
+                    })
+            }
+            if (vm.searching) item { LoadingBlock(stringResource(R.string.return_searching)) }
+            vm.candidates?.let { list ->
+                if (vm.fromCache) item { Banner(BannerKind.OFFLINE, stringResource(R.string.return_from_cache_title), stringResource(R.string.return_from_cache_message)) }
+                if (list.isEmpty()) item { Banner(BannerKind.WARNING, stringResource(R.string.return_no_issue_lines), stringResource(R.string.return_no_issue_lines_hint)) }
+                // Nhiều dòng xuất cùng mã box: chọn dòng cần hoàn.
+                if (list.count { it.remainingPcs > 0 } > 1 || (list.isNotEmpty() && list.none { it.remainingPcs > 0 })) {
+                    items(list.size, key = { list[it].issueLineId }) { i ->
+                        val cand = list[i]
+                        val ok = cand.remainingPcs > 0
+                        SanovaCard(onClick = if (ok) ({ vm.choose(cand) }) else null, selected = c?.issueLineId == cand.issueLineId,
+                            containerColor = if (ok) SanovaColors.Surface else SanovaColors.NeutralContainer) {
+                            Text(stringResource(R.string.return_issue_line_title, cand.receiptNumber, Fmt.date(cand.issueDate)), style = MaterialTheme.typography.titleMedium,
+                                color = SanovaColors.OnSurface)
+                            KeyValue(stringResource(R.string.field_department_receive), cand.departmentName ?: "—")
+                            KeyValue(stringResource(R.string.return_issued), pcsText(cand.issuedPcs))
+                            KeyValue(stringResource(R.string.return_remaining), pcsText(cand.remainingPcs))
+                        }
+                    }
+                }
+            }
+            if (c != null) {
+                item { TextInput(stringResource(R.string.return_pack_original), stringResource(R.string.unit_pcs_number, c.packSize), {}, readOnly = true) }
+                item {
+                    val full = vm.mode == ReturnMode.FULL_BOX
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        TextInput(stringResource(R.string.return_full_boxes), if (full) "1" else "0", {}, Modifier.weight(1f), required = full, readOnly = true)
+                        NumberInput(stringResource(R.string.return_loose_pcs), if (full) "0" else vm.pcsInput, { vm.pcsInput = it }, Modifier.weight(1f),
+                            required = !full, enabled = !full, error = e["pcs"]?.let { errorText(it.code, it.params) })
+                    }
+                }
+                item {
+                    val loose = vm.mode == ReturnMode.LOOSE
+                    val kinds = buildList {
+                        add(ContainerKind.ORIGINAL to stringResource(R.string.return_container_original))
+                        if (loose) {
+                            if (vm.existingOptions(c).isNotEmpty()) add(ContainerKind.EXISTING to stringResource(R.string.return_container_existing))
+                            add(ContainerKind.NEW to stringResource(R.string.return_container_new))
+                        }
+                    }
+                    SelectorField(stringResource(R.string.return_container_title), kinds.firstOrNull { it.first == vm.kind }?.second, { picker = "kind" }, required = true,
+                        error = e["container"]?.let { errorText(it.code, it.params) } ?: vm.originalBlocker(c)?.takeIf { vm.kind == ContainerKind.ORIGINAL }?.let { stringResource(it) })
+                }
+                when (vm.kind) {
+                    ContainerKind.EXISTING -> item {
+                        val pb = vm.containerBoxId?.let { vm.projection.value?.boxes?.get(it) }
+                        SelectorField(stringResource(R.string.return_pick_container), pb?.box?.boxCode, { picker = "container" }, required = true)
+                    }
+                    ContainerKind.NEW -> item {
+                        TextInput(stringResource(R.string.field_new_box_code), vm.newCodeInput, { vm.newCodeInput = it.uppercase().take(16) }, required = true,
+                            error = e["newCode"]?.let { errorText(it.code, it.params) })
+                    }
+                    else -> {}
+                }
+                if (vm.kind == ContainerKind.ORIGINAL || vm.kind == ContainerKind.NEW) item {
+                    val dest = vm.locations.value.firstOrNull { it.id == vm.destinationId }
+                    val shelf = shelfPick ?: dest?.shelfCode
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SelectorField(stringResource(R.string.return_shelf), shelf, { picker = "shelf" }, Modifier.weight(1f), required = true,
+                            error = e["destination"]?.takeIf { dest == null }?.let { errorText(it.code, it.params) })
+                        SelectorField(stringResource(R.string.return_tier), dest?.takeIf { it.shelfCode == shelf }?.let { Regex("\\d+").find(it.tierName)?.value ?: it.tierName },
+                            { picker = "destination" }, Modifier.weight(1f), required = true, enabled = shelf != null,
+                            error = e["destination"]?.takeIf { dest != null }?.let { errorText(it.code, it.params) })
+                    }
+                }
+            }
+            // "Thông tin box": dòng hoàn của form, cập nhật ngay khi người dùng nhập (không còn nút "Thêm dòng hoàn").
+            // Nháp cũ có nhiều dòng: các dòng còn lại hiện bên dưới, nhấn giữ để xóa.
+            val own = vm.previewLine()
+            val others = lines.filter { own == null || it.lineId != own.lineId }
+            if (own != null || others.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.return_box_info)) }
+                if (own != null) item(key = "own-line") { ReturnLineCard(own, vm, conditionLabel(receipt.eligibilityConfirmed)) }
+                items(others.size, key = { others[it].lineId }) { i ->
+                    ReturnLineCard(others[i], vm, conditionLabel(receipt.eligibilityConfirmed)) { deleting = others[i].lineId }
+                }
             }
             item {
                 SelectorField(stringResource(R.string.field_department_return), departments.firstOrNull { it.id == receipt.departmentId }?.name,
                     { picker = "department" }, required = true,
                     error = if (submitted && receipt.departmentId == null) stringResource(R.string.err_department_required) else null)
             }
-            item { DateInput(stringResource(R.string.field_return_date), LocalDate.parse(receipt.businessDate), { vm.setDate(it) }, required = true, maxDate = vm.today) }
             item {
-                TextInput(stringResource(R.string.field_reason_return), vm.reason, { vm.onReason(it) }, required = true, singleLine = false,
+                SelectorField(stringResource(R.string.return_condition), if (submitted || receipt.eligibilityConfirmed) conditionLabel(receipt.eligibilityConfirmed) else null,
+                    { picker = "condition" }, required = true,
+                    error = if (submitted && !receipt.eligibilityConfirmed) stringResource(R.string.err_quality_confirmation) else null)
+            }
+            item {
+                TextInput(stringResource(R.string.field_reason_return), vm.reason, { vm.onReason(it) }, required = true, singleLine = false, minLines = 3,
                     error = if (submitted && vm.reason.isBlank()) stringResource(R.string.err_reason_required) else null)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    listOf(R.string.reason_return_excess, R.string.reason_return_packing_done).forEach { id ->
-                        val t = stringResource(id)
-                        AssistChip(onClick = { vm.onReason(t) }, label = { Text(t) })
-                    }
-                }
             }
-            item {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .toggleable(receipt.eligibilityConfirmed, role = Role.Checkbox, onValueChange = { vm.setEligibility(it) }),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = receipt.eligibilityConfirmed, onCheckedChange = null)
-                    Text(stringResource(R.string.return_eligibility_confirm), style = MaterialTheme.typography.bodyLarge)
-                }
-                if (submitted && !receipt.eligibilityConfirmed) Text(stringResource(R.string.err_quality_confirmation), color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            if (lines.isNotEmpty()) {
-                item { SectionTitle(stringResource(R.string.return_lines_added, lines.size)) }
-                items(lines.size, key = { lines[it].lineId }) { i -> ReturnLineCard(lines[i], vm) { deleting = lines[i].lineId } }
-            }
-            item { SectionTitle(stringResource(R.string.return_add_line_title)) }
-            item {
-                TextInput(stringResource(R.string.field_box_code_return), vm.codeInput, { vm.codeInput = it.uppercase().take(16) },
-                    supporting = stringResource(R.string.return_box_code_hint),
-                    error = vm.searchError?.let { errorText(it) },
-                    trailing = {
-                        IconButton(onClick = { nav.navigate(Routes.scan(ScanPurpose.RETURN_BOX.name)) }) {
-                            Icon(Icons.Filled.QrCodeScanner, contentDescription = stringResource(R.string.cd_scan_box))
-                        }
-                    })
-                OutlinedButton(onClick = { vm.search() }, enabled = vm.codeInput.isNotBlank() && !vm.searching,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.return_find_issue_lines)) }
-            }
-            if (vm.searching) item { LoadingBlock(stringResource(R.string.return_searching)) }
-            vm.candidates?.let { list ->
-                if (vm.fromCache) item {
-                    Banner(BannerKind.OFFLINE, stringResource(R.string.return_from_cache_title), stringResource(R.string.return_from_cache_message))
-                }
-                if (list.isEmpty()) item { Banner(BannerKind.WARNING, stringResource(R.string.return_no_issue_lines), stringResource(R.string.return_no_issue_lines_hint)) }
-                items(list.size, key = { list[it].issueLineId }) { i ->
-                    val c = list[i]
-                    val ok = c.remainingPcs > 0
-                    SanovaCard(onClick = if (ok) ({ vm.choose(c) }) else null, selected = vm.chosen?.issueLineId == c.issueLineId) {
-                        Text(stringResource(R.string.return_issue_line_title, c.receiptNumber, Fmt.date(c.issueDate)), style = MaterialTheme.typography.titleMedium)
-                        KeyValue(stringResource(R.string.field_product), c.productCode.ifEmpty { "—" })
-                        KeyValue(stringResource(R.string.field_department_receive), c.departmentName ?: "—")
-                        KeyValue(stringResource(R.string.return_issued), pcsText(c.issuedPcs))
-                        KeyValue(stringResource(R.string.return_returned), pcsText(c.returnedPcs))
-                        if (c.pendingPcs > 0) KeyValue(stringResource(R.string.return_pending_on_device), pcsText(c.pendingPcs))
-                        KeyValue(stringResource(R.string.return_remaining), pcsText(c.remainingPcs), emphasis = true)
-                        if (!ok) Text(stringResource(R.string.return_nothing_left), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-            vm.chosen?.let { c -> item { LineEditor(vm, c, onPickContainer = { picker = "container" }, onPickDestination = { picker = "destination" }) } }
         }
     }
-    val c = vm.chosen
     when (picker) {
         "department" -> SelectorSheet(stringResource(R.string.field_department_return), departments.map { SelectorOption(it.id, it.name, it.code) },
             receipt.departmentId, { o -> vm.setDepartment(o.id); picker = null }, { picker = null })
+        "condition" -> SelectorSheet(stringResource(R.string.return_condition), listOf(
+            SelectorOption("ok", stringResource(R.string.return_condition_ok)), SelectorOption("pending", stringResource(R.string.return_condition_pending))),
+            if (receipt.eligibilityConfirmed) "ok" else null, { o -> vm.setEligibility(o.id == "ok"); picker = null }, { picker = null }, searchable = false)
+        "kind" -> if (c != null) {
+            val loose = vm.mode == ReturnMode.LOOSE
+            SelectorSheet(stringResource(R.string.return_container_title), buildList {
+                add(SelectorOption(ContainerKind.ORIGINAL.name, stringResource(R.string.return_container_original), enabled = vm.originalBlocker(c) == null,
+                    reason = vm.originalBlocker(c)?.let { stringResource(it) }))
+                if (loose) {
+                    add(SelectorOption(ContainerKind.EXISTING.name, stringResource(R.string.return_container_existing), enabled = vm.existingOptions(c).isNotEmpty(),
+                        reason = if (vm.existingOptions(c).isEmpty()) stringResource(R.string.return_container_existing_none) else null))
+                    add(SelectorOption(ContainerKind.NEW.name, stringResource(R.string.return_container_new)))
+                }
+            }, vm.kind?.name, { o -> vm.chooseKind(ContainerKind.valueOf(o.id)); picker = null }, { picker = null }, searchable = false)
+        }
         "container" -> if (c != null) SelectorSheet(stringResource(R.string.return_pick_container), vm.existingOptions(c).map { pb ->
             val room = vm.roomIn(pb)
             SelectorOption(pb.box.id, pb.box.boxCode, stringResource(R.string.return_container_room, pb.box.onShelfPcs, pb.box.packSize,
-                vm.locations.value.firstOrNull { it.id == pb.box.locationId }?.code ?: "—"),
+                vm.locations.value.firstOrNull { it.id == pb.box.locationId }?.label() ?: "—"),
                 enabled = room >= vm.pcs().coerceAtLeast(1), reason = if (room < vm.pcs().coerceAtLeast(1)) stringResource(R.string.return_container_no_room, room) else null)
         }, vm.containerBoxId, { o -> vm.containerBoxId = o.id; picker = null }, { picker = null }, searchable = true)
-        "destination" -> if (c != null) SelectorSheet(stringResource(R.string.field_destination_location), vm.destinationOptions(c).map { d ->
-            SelectorOption(d.location.id, d.location.code, stringResource(R.string.location_free_slots, d.free.coerceAtLeast(0)), enabled = d.reason == null,
-                reason = d.reason?.let { stringResource(it) })
-        }, vm.destinationId, { o -> vm.destinationId = o.id; picker = null }, { picker = null }, searchable = true)
+        "shelf" -> if (c != null) {
+            val shelves = vm.destinationOptions(c).map { it.location.shelfCode }.distinct().sorted()
+            SelectorSheet(stringResource(R.string.return_shelf), shelves.map { SelectorOption(it, it) }, shelfPick,
+                { o -> shelfPick = o.id; if (vm.locations.value.firstOrNull { it.id == vm.destinationId }?.shelfCode != o.id) vm.destinationId = null; picker = null },
+                { picker = null }, searchable = true)
+        }
+        "destination" -> if (c != null) {
+            val shelf = shelfPick ?: vm.locations.value.firstOrNull { it.id == vm.destinationId }?.shelfCode
+            SelectorSheet(stringResource(R.string.return_tier), vm.destinationOptions(c).filter { it.location.shelfCode == shelf }.map { d ->
+                SelectorOption(d.location.id, d.location.tierName, stringResource(R.string.location_free_slots, d.free.coerceAtLeast(0)), enabled = d.reason == null,
+                    reason = d.reason?.let { stringResource(it) })
+            }, vm.destinationId, { o -> vm.destinationId = o.id; picker = null }, { picker = null }, searchable = false)
+        }
     }
     deleting?.let { id ->
         ConfirmDialog(stringResource(R.string.return_delete_line_title), stringResource(R.string.return_delete_line_message), stringResource(R.string.common_delete),
             onConfirm = { vm.removeLine(id); deleting = null }, onDismiss = { deleting = null }, destructive = true)
     }
     if (leaving) UnsavedChangesDialog(onKeepEditing = { leaving = false },
-        onSaveDraft = { leaving = false; vm.flush { nav.popBackStack() } },
+        onSaveDraft = { leaving = false; vm.flush { nav.navigate(Routes.draftSaved(vm.localId)) { popUpTo(Routes.HOME) } } },
         onDiscard = { leaving = false; vm.discard { nav.popBackStack() } })
 }
 
-@Composable
-private fun LineEditor(vm: ReturnViewModel, c: ReturnCandidate, onPickContainer: () -> Unit, onPickDestination: () -> Unit) {
-    val e = vm.lineErrors
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SectionTitle(stringResource(R.string.return_mode_title))
-        val fullBlock = vm.fullBoxBlocker(c)
-        ChoiceCard(stringResource(R.string.return_mode_full), fullBlock?.let { stringResource(it) } ?: stringResource(R.string.return_mode_full_hint, c.issuedPcs),
-            vm.mode == ReturnMode.FULL_BOX, fullBlock == null) { vm.chooseMode(ReturnMode.FULL_BOX) }
-        ChoiceCard(stringResource(R.string.return_mode_loose), stringResource(R.string.return_mode_loose_hint, c.remainingPcs),
-            vm.mode == ReturnMode.LOOSE, true) { vm.chooseMode(ReturnMode.LOOSE) }
-        FieldError(e["mode"])
-        if (vm.mode != null) {
-            NumberInput(stringResource(R.string.field_return_pcs), vm.pcsInput, { vm.pcsInput = it }, required = true,
-                enabled = vm.mode == ReturnMode.LOOSE, supporting = stringResource(R.string.return_pcs_hint, c.remainingPcs, c.packSize),
-                error = e["pcs"]?.let { errorText(it.code, it.params) })
-            SectionTitle(stringResource(R.string.return_container_title))
-            val origBlock = vm.originalBlocker(c)
-            ChoiceCard(stringResource(R.string.return_container_original), origBlock?.let { stringResource(it) } ?: stringResource(R.string.return_container_original_hint, c.boxCode),
-                vm.kind == ContainerKind.ORIGINAL, origBlock == null) { vm.chooseKind(ContainerKind.ORIGINAL) }
-            if (vm.mode == ReturnMode.LOOSE) {
-                val existing = vm.existingOptions(c)
-                ChoiceCard(stringResource(R.string.return_container_existing),
-                    if (existing.isEmpty()) stringResource(R.string.return_container_existing_none) else stringResource(R.string.return_container_existing_hint),
-                    vm.kind == ContainerKind.EXISTING, existing.isNotEmpty()) { vm.chooseKind(ContainerKind.EXISTING) }
-                ChoiceCard(stringResource(R.string.return_container_new), stringResource(R.string.return_container_new_hint),
-                    vm.kind == ContainerKind.NEW, true) { vm.chooseKind(ContainerKind.NEW) }
-            }
-            FieldError(e["container"])
-            when (vm.kind) {
-                ContainerKind.EXISTING -> {
-                    val pb = vm.containerBoxId?.let { vm.projection.value?.boxes?.get(it) }
-                    SelectorField(stringResource(R.string.return_pick_container), pb?.box?.boxCode, onPickContainer, required = true,
-                        supporting = pb?.let { stringResource(R.string.return_existing_location, vm.locations.value.firstOrNull { l -> l.id == it.box.locationId }?.code ?: "—") })
-                }
-                ContainerKind.NEW -> TextInput(stringResource(R.string.field_new_box_code), vm.newCodeInput, { vm.newCodeInput = it.uppercase().take(16) }, required = true,
-                    supporting = stringResource(R.string.return_new_code_hint, vm.products.value.firstOrNull { it.id == c.productId }?.boxPrefix ?: ""),
-                    error = e["newCode"]?.let { errorText(it.code, it.params) })
-                else -> {}
-            }
-            if (vm.kind == ContainerKind.ORIGINAL || vm.kind == ContainerKind.NEW) {
-                SelectorField(stringResource(R.string.field_destination_location), vm.locations.value.firstOrNull { it.id == vm.destinationId }?.code,
-                    onPickDestination, required = true, error = e["destination"]?.let { errorText(it.code, it.params) })
-            }
-            TextInput(stringResource(R.string.field_line_note), vm.lineNote, { vm.lineNote = it.take(500) }, singleLine = false)
-            Button(onClick = { vm.addLine() }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.return_add_line)) }
-        }
-    }
-}
-
+/** M089/M090: thẻ Bộ phận trả / Người lập / Ngày nhận lại / Vị trí nhận / Tổng thực trả; thẻ dòng hoàn; thẻ Phiếu xuất liên quan / Lý do hoàn. */
 @Composable
 fun ReturnReviewScreen(nav: NavController, vm: ReturnViewModel = hiltViewModel()) {
     val r by vm.receipt.collectAsState()
     val lines by vm.lines.collectAsState()
     val departments by vm.departments.collectAsState()
+    val locations by vm.locations.collectAsState()
     var saving by rememberSaveable { mutableStateOf(false) }
     val receipt = r ?: return
     ScreenScaffold(stringResource(R.string.return_review_title), onBack = { nav.popBackStack() }, bottomBar = {
         BottomActions(stringResource(R.string.return_save), {
             saving = true
             vm.complete { nav.navigate(Routes.saved(vm.localId)) { popUpTo(Routes.HOME) } }.invokeOnCompletion { saving = false }
-        }, loading = saving, secondaryText = stringResource(R.string.common_edit), onSecondary = { nav.popBackStack() })
+        }, loading = saving, secondaryText = stringResource(R.string.common_edit_info), onSecondary = { nav.popBackStack() })
     }) { padding ->
-        PageColumn(padding) {
+        PageColumn(padding, spacing = Spacing.lg) {
             if (vm.issues.isNotEmpty()) item {
                 Banner(BannerKind.ERROR, stringResource(R.string.review_fix_title), vm.issues.map { "• " + issueText(it, lines) }.joinToString("\n"))
             }
             item {
-                SanovaCard {
+                InfoCard {
                     KeyValue(stringResource(R.string.field_department_return), departments.firstOrNull { it.id == receipt.departmentId }?.name ?: "—")
                     KeyValue(stringResource(R.string.receipt_field_creator), vm.creator)
                     KeyValue(stringResource(R.string.field_return_date), Fmt.date(receipt.businessDate))
-                    KeyValue(stringResource(R.string.receipt_field_reason), receipt.reason.ifBlank { "—" })
-                    KeyValue(stringResource(R.string.return_eligibility_short),
-                        stringResource(if (receipt.eligibilityConfirmed) R.string.common_confirmed else R.string.common_not_confirmed))
-                    KeyValue(stringResource(R.string.receipt_field_total), pcsText(lines.sumOf { it.actualPcs }), emphasis = true)
+                    KeyValue(stringResource(R.string.inbound_field_location), lines.mapNotNull { l -> locations.firstOrNull { it.id == l.destLocationId }?.label() ?: l.destLocationCode }
+                        .distinct().joinToString(", ").ifEmpty { "—" })
+                    KeyValue(stringResource(R.string.return_total), pcsText(lines.sumOf { it.actualPcs }))
                 }
             }
-            item { SectionTitle(stringResource(R.string.return_lines_added, lines.size)) }
-            items(lines.size, key = { lines[it].lineId }) { i -> ReturnLineCard(lines[i], vm, null) }
+            items(lines.size, key = { lines[it].lineId }) { i -> ReturnLineCard(lines[i], vm, conditionLabel(receipt.eligibilityConfirmed)) }
             item {
-                Text(stringResource(R.string.return_review_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                InfoCard {
+                    KeyValue(stringResource(R.string.return_related_issue), lines.mapNotNull { vm.issueRef(it.originalIssueLineId) }.distinct().joinToString(", ").ifEmpty { "—" })
+                    KeyValue(stringResource(R.string.field_reason_return), receipt.reason.ifBlank { "—" })
+                }
             }
         }
     }

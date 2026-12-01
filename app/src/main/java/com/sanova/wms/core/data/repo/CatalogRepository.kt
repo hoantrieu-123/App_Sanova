@@ -28,11 +28,18 @@ import com.sanova.wms.core.domain.TransportState
 import com.sanova.wms.core.domain.ServerTime
 import javax.inject.Inject
 import javax.inject.Singleton
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.serialization.builtins.ListSerializer
 
 sealed interface PullResult {
@@ -62,16 +69,26 @@ class CatalogRepository @Inject constructor(
     fun issueLines(wid: String) = db.catalog().issueLines(wid)
     fun cursor(wid: String) = db.catalog().cursorFlow(wid)
 
-    /** Projection dự kiến: cache xác nhận + phiếu chờ của tài khoản trên máy này. */
+    /** Projection dùng chung theo tài khoản + kho; tính ở luồng nền. */
+    private val projectionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val projections = ConcurrentHashMap<String, Flow<Projection>>()
+
+    /**
+     * Projection dự kiến: cache xác nhận + phiếu chờ của tài khoản trên máy này. Tính trên Dispatchers.Default (không chặn luồng giao diện)
+     * và chia sẻ cho mọi màn đang mở: mở màn mới dùng ngay kết quả đã có thay vì tính lại; ngừng 5 giây sau khi không còn màn nào dùng.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun projection(accountId: String, wid: String): Flow<Projection> =
+    fun projection(accountId: String, wid: String): Flow<Projection> = projections.getOrPut("$accountId|$wid") {
         combine(db.catalog().boxes(wid), db.catalog().locations(wid), db.receipts().pending(accountId, wid)) { boxes, locations, pending ->
             Triple(boxes, locations, pending)
         }.flatMapLatest { (boxes, locations, pending) ->
             val lines = if (pending.isEmpty()) emptyList() else db.receipts().linesFor(pending.map { it.localId })
-            val grouped = pending.map { r -> r to lines.filter { it.receiptLocalId == r.localId }.sortedBy { it.lineNo } }
+            val byReceipt = lines.groupBy { it.receiptLocalId }
+            val grouped = pending.map { r -> r to (byReceipt[r.localId] ?: emptyList()).sortedBy { it.lineNo } }
             flowOf(ProjectionEngine.compute(boxes, locations, grouped))
-        }
+        }.flowOn(Dispatchers.Default)
+            .shareIn(projectionScope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0), replay = 1)
+    }
 
     suspend fun pull(wid: String): PullResult {
         val aid = session.effectiveAccountId() ?: return PullResult.NotSignedIn
@@ -117,6 +134,9 @@ class CatalogRepository @Inject constructor(
             LocationEntity(it.id, wid, it.shelfId, it.shelfCode, it.tierCode, it.tierName, it.code, it.capacitySlots, it.occupiedSlots,
                 it.active, it.version, it.sortOrder, it.allowedProductIds.joinToString(","))
         })
+        // Kệ/vị trí đã xóa trên máy chủ (chỉ kệ chưa từng có lịch sử nên không còn box hay phiếu trỏ tới).
+        if (page.deletedLocationIds.isNotEmpty()) c.deleteLocations(page.deletedLocationIds)
+        if (page.deletedShelfIds.isNotEmpty()) c.deleteShelves(page.deletedShelfIds)
         c.upsertBoxes(page.boxes.map {
             BoxEntity(it.id, wid, it.boxCode, it.productId, it.productCode, it.batchId, it.receivedDate, it.externalBatchCode, it.shelvedDate,
                 it.packSize, it.state, it.locationId, it.onShelfPcs, it.version, it.lastOperationId, it.sourceBoxId, parseInstant(it.updatedAt) ?: 0)

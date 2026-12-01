@@ -139,6 +139,13 @@ class SessionManager @Inject constructor(
         offlinePath(account)
     }
 
+    /** Mã kho dùng gần nhất của tài khoản — chỉ đọc, để hiển thị "Kho làm việc" ở màn mở khóa ngoại tuyến. */
+    suspend fun lastWarehouseCode(accountId: String): String? {
+        val list = db.accounts().warehouses(accountId)
+        val preferred = store.getPlain("last_wh:$accountId")
+        return (list.firstOrNull { it.warehouseId == preferred } ?: list.singleOrNull())?.code
+    }
+
     private fun offlinePath(account: AccountEntity) {
         val grant = store.get("grant:${account.id}")?.toLongOrNull()
         val now = System.currentTimeMillis()

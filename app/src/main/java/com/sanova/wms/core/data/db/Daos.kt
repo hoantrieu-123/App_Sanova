@@ -30,10 +30,12 @@ interface CatalogDao {
 
     @Query("SELECT * FROM shelves WHERE warehouseId = :wid ORDER BY code") fun shelves(wid: String): Flow<List<ShelfEntity>>
     @Upsert suspend fun upsertShelves(list: List<ShelfEntity>)
+    @Query("DELETE FROM shelves WHERE id IN (:ids)") suspend fun deleteShelves(ids: List<String>)
 
     @Query("SELECT * FROM locations WHERE warehouseId = :wid ORDER BY shelfCode, sortOrder, tierCode") fun locations(wid: String): Flow<List<LocationEntity>>
     @Query("SELECT * FROM locations WHERE warehouseId = :wid ORDER BY shelfCode, sortOrder, tierCode") suspend fun locationsNow(wid: String): List<LocationEntity>
     @Upsert suspend fun upsertLocations(list: List<LocationEntity>)
+    @Query("DELETE FROM locations WHERE id IN (:ids)") suspend fun deleteLocations(ids: List<String>)
 
     @Query("SELECT * FROM boxes WHERE warehouseId = :wid") fun boxes(wid: String): Flow<List<BoxEntity>>
     @Query("SELECT * FROM boxes WHERE warehouseId = :wid") suspend fun boxesNow(wid: String): List<BoxEntity>
