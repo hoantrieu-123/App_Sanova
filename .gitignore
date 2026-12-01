@@ -1,0 +1,22 @@
+# Gradle / Android Studio
+.gradle/
+build/
+**/build/
+.kotlin/
+.idea/
+*.iml
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Cấu hình riêng của máy dev: không commit
+local.properties
+gradle/gradle-daemon-jvm.properties
+
+# Khóa ký: không bao giờ commit (CI lấy từ GitHub Secrets)
+*.keystore
+*.jks
+
+# Công cụ sinh chuỗi
+__pycache__/
+*.pyc

@@ -1,0 +1,97 @@
+# SANOVA app Android — build APK và phát hành để điện thoại tự cập nhật.
+# Push lên main thì làm 4 bước:
+#   1. Build bản debug trỏ tới máy chủ thật.
+#   2. Ký bằng khóa debug đang ký app trên điện thoại (secret ANDROID_DEBUG_KEYSTORE_BASE64), để cài đè được.
+#   3. Kiểm tra vân tay chứng chỉ.
+#   4. Đăng lên Releases kèm version.json.
+# App đọc releases/latest/download/version.json; có versionCode mới hơn thì hiện nút "Cập nhật" (core/update/AppUpdater.kt).
+# Pull request không chạy workflow này (không build, không phát hành).
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-main
+  cancel-in-progress: false
+
+env:
+  API_BASE_URL: https://sanova-wms.duckdns.org/
+  # Vân tay SHA-256 của khóa debug đang ký app trên điện thoại (thông tin công khai, đọc được từ bất kỳ APK nào).
+  # APK ký bằng khóa khác thì không cài đè được: dừng, không phát hành.
+  SIGNING_CERT_SHA256: a7d14600d6855ee25b5fe97e9f204c6a987bef2943b036d03d1ade5279efeef9
+
+jobs:
+  apk:
+    name: Build và phát hành APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Khóa ký
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Chưa có secret ANDROID_DEBUG_KEYSTORE_BASE64 (xem README.md)."
+            exit 1
+          fi
+          mkdir -p ~/.android
+          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+
+      # Cùng công thức với app/build.gradle.kts: số phút từ 2026-01-01 (UTC). Bản sau luôn lớn hơn bản trước.
+      - name: Phiên bản
+        run: |
+          echo "VERSION_CODE=$(( $(date -u +%s) / 60 - 29453760 ))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:assembleDebug \
+            -PsanovaApiBaseUrl="$API_BASE_URL" -PsanovaVersionCode="$VERSION_CODE" -PsanovaVersionName="$VERSION_NAME"
+
+      - name: Kiểm tra chữ ký
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          actual="$("$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          echo "SHA-256 của chứng chỉ: $actual"
+          if [ "$actual" != "$SIGNING_CERT_SHA256" ]; then
+            echo "::error::APK không ký bằng khóa đang dùng trên điện thoại, không phát hành."
+            exit 1
+          fi
+
+      - name: Phát hành
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION_NAME"
+          apk="sanova-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          notes="$(git log -1 --format=%s)"
+          jq -n --argjson code "$VERSION_CODE" --arg name "$VERSION_NAME" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$apk" \
+            --arg sha "$(sha256sum "$apk" | cut -d' ' -f1)" --arg notes "$notes" \
+            '{versionCode: $code, versionName: $name, apkUrl: $url, sha256: $sha, notes: $notes}' > version.json
+          gh release delete "$tag" --yes --cleanup-tag 2> /dev/null || true # chạy lại cùng lần build
+          gh release create "$tag" "$apk" version.json --title "SANOVA $VERSION_NAME" --notes "$notes" --latest
+          # Giữ 10 bản gần nhất.
+          gh release list --limit 100 --json tagName,createdAt --jq 'sort_by(.createdAt) | reverse | .[10:][].tagName' |
+            xargs -r -n1 gh release delete --yes --cleanup-tag
+          {
+            echo "### Đã phát hành SANOVA $VERSION_NAME (versionCode $VERSION_CODE)"
+            echo "Điện thoại mở app khi có mạng sẽ thấy nút **Cập nhật** ở Trang chủ."
+          } >> "$GITHUB_STEP_SUMMARY"
