@@ -34,7 +34,7 @@ val releaseKeystore = localProp("sanovaKeystoreFile")?.trim()?.takeIf { it.isNot
 // Cần gắn debugger hoặc Layout Inspector: build với -PsanovaDebuggable=true (hoặc đặt trong local.properties).
 val debuggableDebug = localProp("sanovaDebuggable")?.trim()?.toBoolean() ?: false
 
-// Phiên bản. GitHub Actions truyền -PsanovaVersionCode/-PsanovaVersionName (repo App_System_Sanova, .github/workflows/android.yml).
+// Phiên bản. GitHub Actions truyền -PsanovaVersionCode/-PsanovaVersionName (repo App_Sanova, .github/workflows/android.yml).
 // Máy dev không truyền: versionCode = số phút từ 2026-01-01 (UTC) lúc build, cùng công thức với CI. Nhờ vậy bản build sau luôn
 // cài đè được bản build trước (Android không cho hạ versionCode), và app tự cập nhật so sánh đúng thứ tự.
 val appVersionCode = localProp("sanovaVersionCode")?.trim()?.toIntOrNull()
@@ -42,7 +42,7 @@ val appVersionCode = localProp("sanovaVersionCode")?.trim()?.toIntOrNull()
 val appVersionName = localProp("sanovaVersionName")?.trim()?.takeIf { it.isNotEmpty() } ?: "1.1.0-dev"
 // Nơi app hỏi bản mới (để trống = tắt tự cập nhật): version.json của bản phát hành mới nhất trên GitHub Releases.
 val updateInfoUrl = localProp("sanovaUpdateUrl")?.trim()
-    ?: "https://github.com/hoantrieu-123/App_System_Sanova/releases/latest/download/version.json"
+    ?: "https://github.com/hoantrieu-123/App_Sanova/releases/latest/download/version.json"
 
 android {
     namespace = "com.sanova.wms"

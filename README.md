@@ -27,7 +27,7 @@ git push (main) ──► GitHub Actions: build APK, ký bằng khóa debug đan
   - Workflow so vân tay chứng chỉ với `SIGNING_CERT_SHA256`. Sai khóa thì dừng, không phát hành bản mà điện thoại không cài đè được.
   - Đổi sang khóa khác (ví dụ khóa release) thì mọi điện thoại phải gỡ app một lần. Gửi hết phiếu trước khi gỡ.
 - Điện thoại đang chạy bản cũ (versionCode 1, chưa có chức năng tự cập nhật) cài tay **một lần**:
-  1. Mở trang [Releases](https://github.com/hoantrieu-123/App_System_Sanova/releases/latest) trên điện thoại.
+  1. Mở trang [Releases](https://github.com/hoantrieu-123/App_Sanova/releases/latest) trên điện thoại.
   2. Tải `sanova-1.1.<n>.apk` rồi cài đè.
 
   Từ đó app tự báo bản mới.
