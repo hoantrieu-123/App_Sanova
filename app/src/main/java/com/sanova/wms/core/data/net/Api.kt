@@ -212,6 +212,8 @@ interface SanovaApi {
     @POST("api/v1/auth/login") suspend fun login(@Body body: LoginRequest): Response<SessionResponse>
     @POST("api/v1/auth/refresh") suspend fun refresh(@Body body: RefreshRequest): Response<SessionResponse>
     @POST("api/v1/auth/logout") suspend fun logout(): Response<Unit>
+    /** App đang mở (PresenceHeartbeat): web quản trị hiện thiết bị Trực tuyến. */
+    @POST("api/v1/auth/heartbeat") suspend fun heartbeat(): Response<Unit>
     @GET("api/v1/me") suspend fun me(): Response<MeResponse>
 
     @GET("api/v1/warehouses/{wid}/changes") suspend fun changes(@Path("wid") wid: String, @Query("since") since: Long): Response<ChangesResponse>
