@@ -102,6 +102,8 @@ val ApiJson = Json {
     val events: List<EventDto>,
     /** Kệ/vị trí đã bị xóa trên máy chủ: gỡ khỏi cache (máy chủ cũ không gửi → danh sách trống). */
     val deletedShelfIds: List<String> = emptyList(), val deletedLocationIds: List<String> = emptyList(),
+    /** Box, phiếu quản trị đã xóa (hoàn tác phiếu, xóa phiếu bị từ chối, dọn kho): gỡ khỏi máy. */
+    val deletedBoxIds: List<String> = emptyList(), val deletedReceiptIds: List<String> = emptyList(),
 )
 @Serializable data class Page<T>(val items: List<T>, val nextCursor: String? = null)
 

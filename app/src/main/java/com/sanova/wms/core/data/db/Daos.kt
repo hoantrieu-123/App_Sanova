@@ -23,6 +23,8 @@ interface CatalogDao {
     @Query("SELECT * FROM products ORDER BY sortOrder") fun products(): Flow<List<ProductEntity>>
     @Query("SELECT * FROM products ORDER BY sortOrder") suspend fun productsNow(): List<ProductEntity>
     @Upsert suspend fun upsertProducts(list: List<ProductEntity>)
+    /** Danh mục máy chủ luôn gửi đầy đủ: sản phẩm không còn trong danh sách là sản phẩm quản trị đã xóa (chỉ xóa được khi chưa dùng). */
+    @Query("DELETE FROM products WHERE id NOT IN (:ids)") suspend fun deleteProductsNotIn(ids: List<String>)
 
     @Query("SELECT * FROM departments WHERE warehouseId = :wid AND active = 1 ORDER BY code") fun departments(wid: String): Flow<List<DepartmentEntity>>
     @Query("DELETE FROM departments WHERE warehouseId = :wid") suspend fun clearDepartments(wid: String)
@@ -42,10 +44,12 @@ interface CatalogDao {
     @Query("SELECT * FROM boxes WHERE id = :id") suspend fun box(id: String): BoxEntity?
     @Query("SELECT * FROM boxes WHERE warehouseId = :wid AND boxCode = :code LIMIT 1") suspend fun boxByCode(wid: String, code: String): BoxEntity?
     @Upsert suspend fun upsertBoxes(list: List<BoxEntity>)
+    @Query("DELETE FROM boxes WHERE id IN (:ids)") suspend fun deleteBoxes(ids: List<String>)
 
     @Query("SELECT * FROM issue_lines WHERE warehouseId = :wid") fun issueLines(wid: String): Flow<List<IssueLineEntity>>
     @Query("SELECT * FROM issue_lines WHERE boxId = :boxId ORDER BY issueDate DESC") suspend fun issueLinesForBox(boxId: String): List<IssueLineEntity>
     @Upsert suspend fun upsertIssueLines(list: List<IssueLineEntity>)
+    @Query("DELETE FROM issue_lines WHERE receiptId IN (:receiptIds)") suspend fun deleteIssueLinesOfReceipts(receiptIds: List<String>)
 
     @Query("SELECT * FROM sync_cursors WHERE warehouseId = :wid") suspend fun cursor(wid: String): SyncCursorEntity?
     @Query("SELECT * FROM sync_cursors WHERE warehouseId = :wid") fun cursorFlow(wid: String): Flow<SyncCursorEntity?>
@@ -75,6 +79,7 @@ interface ReceiptDao {
     @Query("SELECT * FROM receipts WHERE ownerAccountId = :owner AND serverReceiptId = :serverId LIMIT 1") suspend fun byServerId(owner: String, serverId: String): ReceiptEntity?
     @Upsert suspend fun upsert(r: ReceiptEntity)
     @Query("DELETE FROM receipts WHERE localId = :localId") suspend fun delete(localId: String)
+    @Query("SELECT localId FROM receipts WHERE serverReceiptId IN (:ids)") suspend fun localIdsByServerIds(ids: List<String>): List<String>
 
     @Query("SELECT * FROM receipt_lines WHERE receiptLocalId = :localId ORDER BY lineNo") fun lines(localId: String): Flow<List<ReceiptLineEntity>>
     @Query("SELECT * FROM receipt_lines WHERE receiptLocalId = :localId ORDER BY lineNo") suspend fun linesNow(localId: String): List<ReceiptLineEntity>
@@ -102,6 +107,7 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE accountId = :aid AND warehouseId = :wid AND finalResult IS NULL ORDER BY createdAt") fun openFlow(aid: String, wid: String): Flow<List<OutboxEntity>>
     @Query("SELECT * FROM outbox WHERE transportState = 'SENDING'") suspend fun sending(): List<OutboxEntity>
     @Query("DELETE FROM outbox WHERE operationId = :id") suspend fun delete(id: String)
+    @Query("DELETE FROM outbox WHERE receiptLocalId IN (:localIds)") suspend fun deleteForReceipts(localIds: List<String>)
 }
 
 @Dao
@@ -109,6 +115,7 @@ interface EventDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(e: LocalEventEntity)
     @Query("SELECT * FROM local_events WHERE receiptLocalId = :localId ORDER BY at DESC") fun forReceipt(localId: String): Flow<List<LocalEventEntity>>
     @Query("SELECT * FROM local_events WHERE accountId = :aid AND warehouseId = :wid ORDER BY at DESC LIMIT 300") fun recent(aid: String, wid: String): Flow<List<LocalEventEntity>>
+    @Query("DELETE FROM local_events WHERE receiptLocalId IN (:localIds)") suspend fun deleteForReceipts(localIds: List<String>)
 }
 
 @Dao
@@ -118,6 +125,7 @@ interface NotificationDao {
     @Query("SELECT * FROM notifications WHERE viewerAccountId = :viewer AND receiptId = :receiptId ORDER BY statusVersion")
     fun forReceipt(viewer: String, receiptId: String): Flow<List<NotificationEntity>>
     @Upsert suspend fun upsert(list: List<NotificationEntity>)
+    @Query("DELETE FROM notifications WHERE receiptId IN (:receiptIds)") suspend fun deleteForReceipts(receiptIds: List<String>)
     @Query("UPDATE notifications SET readAt = :at WHERE viewerAccountId = :viewer AND eventId IN (:ids) AND readAt IS NULL")
     suspend fun markRead(viewer: String, ids: List<String>, at: Long)
     @Query("UPDATE notifications SET readAt = :at WHERE viewerAccountId = :viewer AND warehouseId = :wid AND changeSeq <= :upTo AND readAt IS NULL")

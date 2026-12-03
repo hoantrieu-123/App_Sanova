@@ -127,6 +127,7 @@ class CatalogRepository @Inject constructor(
         c.upsertProducts(page.products.map {
             ProductEntity(it.id, it.canonicalCode, it.name, it.boxPrefix, it.shortCode, it.defaultPackSize, it.active, it.sortOrder, it.aliases.joinToString(","))
         })
+        if (page.products.isNotEmpty()) c.deleteProductsNotIn(page.products.map { it.id })
         c.clearDepartments(wid)
         c.upsertDepartments(page.departments.map { DepartmentEntity(it.id, wid, it.code, it.name, it.kind, it.active) })
         c.upsertShelves(page.shelves.map { ShelfEntity(it.id, wid, it.code, it.name, it.active, it.version) })
@@ -137,6 +138,7 @@ class CatalogRepository @Inject constructor(
         // Kệ/vị trí đã xóa trên máy chủ (chỉ kệ chưa từng có lịch sử nên không còn box hay phiếu trỏ tới).
         if (page.deletedLocationIds.isNotEmpty()) c.deleteLocations(page.deletedLocationIds)
         if (page.deletedShelfIds.isNotEmpty()) c.deleteShelves(page.deletedShelfIds)
+        if (page.deletedBoxIds.isNotEmpty()) c.deleteBoxes(page.deletedBoxIds)
         c.upsertBoxes(page.boxes.map {
             BoxEntity(it.id, wid, it.boxCode, it.productId, it.productCode, it.batchId, it.receivedDate, it.externalBatchCode, it.shelvedDate,
                 it.packSize, it.state, it.locationId, it.onShelfPcs, it.version, it.lastOperationId, it.sourceBoxId, parseInstant(it.updatedAt) ?: 0)
@@ -146,8 +148,22 @@ class CatalogRepository @Inject constructor(
                 it.packSize, it.issuedPcs, it.returnedPcs)
         })
         page.receipts.forEach { mergeServerReceipt(aid, it) }
+        if (page.deletedReceiptIds.isNotEmpty()) removeDeletedReceipts(page.deletedReceiptIds)
         db.notifications().upsert(page.events.map { toNotification(aid, wid, it) })
         c.upsertCursor(SyncCursorEntity(wid, page.cursor, System.currentTimeMillis(), System.currentTimeMillis(), null))
+    }
+
+    /** Phiếu quản trị đã xóa trên máy chủ: gỡ bản trên máy (kể cả bản do máy này lập), dòng, hàng đợi gửi, thông báo, dòng xuất. */
+    private suspend fun removeDeletedReceipts(serverIds: List<String>) {
+        val r = db.receipts()
+        val localIds = r.localIdsByServerIds(serverIds)
+        localIds.forEach { r.deleteLines(it); r.deleteGroups(it); r.delete(it) }
+        if (localIds.isNotEmpty()) {
+            db.outbox().deleteForReceipts(localIds)
+            db.events().deleteForReceipts(localIds)
+        }
+        db.notifications().deleteForReceipts(serverIds)
+        db.catalog().deleteIssueLinesOfReceipts(serverIds)
     }
 
     /** Gộp phiếu máy chủ vào bản cục bộ cùng clientReceiptId (cùng operation) hoặc lưu thành bản sao chỉ đọc. */
