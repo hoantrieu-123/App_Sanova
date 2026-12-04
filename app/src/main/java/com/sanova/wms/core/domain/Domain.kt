@@ -45,6 +45,14 @@ object Limits {
     const val MAX_REASON = 500
 }
 
+/** Quy cách (PCS/box) chọn nhanh ở mọi ô quy cách; giá trị khác vẫn gõ tay được (1–[Limits.MAX_PACK]). */
+object PackSizes {
+    val common = listOf(48, 50)
+
+    /** Ô quy cách đã nhập: null khi trống, không phải số hoặc ngoài 1–[Limits.MAX_PACK]. */
+    fun parse(input: String): Int? = input.toIntOrNull()?.takeIf { it in 1..Limits.MAX_PACK }
+}
+
 /** Ngày nghiệp vụ theo múi giờ kho; không theo giờ điện thoại của người dùng. */
 object BusinessCalendar {
     const val DEFAULT_ZONE = "Asia/Manila"

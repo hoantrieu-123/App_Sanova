@@ -56,6 +56,7 @@ import com.sanova.wms.core.domain.BoxCode
 import com.sanova.wms.core.domain.BoxCodeRange
 import com.sanova.wms.core.domain.BusinessCalendar
 import com.sanova.wms.core.domain.Limits
+import com.sanova.wms.core.domain.PackSizes
 import com.sanova.wms.core.domain.Projection
 import com.sanova.wms.core.domain.RangeResult
 import com.sanova.wms.feature.scan.ScanHit
@@ -69,8 +70,10 @@ import com.sanova.wms.ui.components.Fmt
 import com.sanova.wms.ui.components.InfoCard
 import com.sanova.wms.ui.components.KeyValue
 import com.sanova.wms.ui.components.NumberInput
+import com.sanova.wms.ui.components.PackSizeField
 import com.sanova.wms.ui.components.PageColumn
 import com.sanova.wms.ui.components.PrimaryButton
+import com.sanova.wms.ui.components.ReceiptConfirmDialog
 import com.sanova.wms.ui.components.SanovaCard
 import com.sanova.wms.ui.components.SanovaDialog
 import com.sanova.wms.ui.components.ScreenScaffold
@@ -285,8 +288,7 @@ class InboundViewModel @Inject constructor(
         if (product == null) e["product"] = "PRODUCT_NOT_FOUND"
         if (f.receivedDate == null) e["receivedDate"] = "INVALID_DATE"
         if (f.shelvedDate == null || (f.receivedDate != null && f.shelvedDate.isBefore(f.receivedDate))) e["shelvedDate"] = "INVALID_DATE"
-        val pack = f.packSize.toIntOrNull()
-        if (pack == null || pack <= 0 || pack > Limits.MAX_PACK) e["packSize"] = "INVALID_QUANTITY"
+        if (PackSizes.parse(f.packSize) == null) e["packSize"] = "INVALID_PACK_SIZE"
         val count = f.boxCount.toIntOrNull()
         if (count == null || count <= 0) e["boxCount"] = "INVALID_QUANTITY"
         val first = BoxCode.parse(f.firstBoxCode)
@@ -307,6 +309,12 @@ class InboundViewModel @Inject constructor(
         if (loc != null && product != null && loc.allowedProductIds.isNotBlank() && product.id !in loc.allowedProductIds.split(',')) e["location"] = "PRODUCT_NOT_ALLOWED"
         if (loc != null && !loc.active) e["location"] = "LOCATION_INACTIVE"
         return e
+    }
+
+    /** Bấm "Sinh chi tiết": hiện lỗi từng trường; true khi hợp lệ để mở popup xác nhận. */
+    fun validateForGenerate(): Boolean {
+        submitted = true
+        return fieldErrors().isEmpty()
     }
 
     fun generate(onDone: () -> Unit) {
@@ -394,6 +402,7 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
     val lines by vm.lines.collectAsState()
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
     var leaving by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scanResult = nav.currentBackStackEntry?.savedStateHandle?.getStateFlow<ArrayList<String>?>(SCAN_RESULT_KEY, null)?.collectAsState()
     LaunchedEffect(scanResult?.value) {
@@ -409,7 +418,8 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
     BackHandler { scope.launch { if (vm.isEmptyDraft()) vm.discard { nav.popBackStack() } else leaving = true } }
     ScreenScaffold(stringResource(R.string.uc_inbound), onBack = { scope.launch { if (vm.isEmptyDraft()) vm.discard { nav.popBackStack() } else leaving = true } },
         bottomBar = {
-            BottomActions(stringResource(R.string.inbound_generate), { vm.generate { nav.navigate(Routes.inboundReview(vm.localId)) } },
+            // Sinh chi tiết chỉ sau khi nhân viên xem lại toàn bộ thông tin trong popup và bấm "Xác nhận sinh".
+            BottomActions(stringResource(R.string.inbound_generate), { if (vm.validateForGenerate()) confirming = true },
                 secondaryText = stringResource(R.string.common_save_draft), onSecondary = {
                     scope.launch {
                         vm.persist()
@@ -476,8 +486,9 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
                 }
             }
             item {
-                NumberInput(stringResource(R.string.field_pack_size), f.packSize, { v -> vm.update { it.copy(packSize = v) } }, required = true,
-                    error = errors["packSize"]?.let { errorText(it) })
+                // Chọn nhanh 48 / 50 PCS/box hoặc gõ số khác; mặc định lấy quy cách của sản phẩm.
+                PackSizeField(stringResource(R.string.field_pack_size), f.packSize, { v -> vm.update { it.copy(packSize = v) } }, required = true,
+                    error = errors["packSize"]?.let { stringResource(R.string.err_pack_size) })
             }
             item { TextInput(stringResource(R.string.field_batch_code), f.externalBatchCode, { v -> vm.update { it.copy(externalBatchCode = v.take(64)) } }) }
             item {
@@ -521,6 +532,55 @@ fun InboundFormScreen(nav: NavController, vm: InboundViewModel = hiltViewModel()
     if (leaving) UnsavedChangesDialog(onKeepEditing = { leaving = false },
         onSaveDraft = { leaving = false; scope.launch { vm.persist(); nav.navigate(Routes.draftSaved(vm.localId)) { popUpTo(Routes.HOME) } } },
         onDiscard = { leaving = false; vm.discard { nav.popBackStack() } })
+    if (confirming) InboundConfirmDialog(vm, product, preview, locations, projection,
+        onConfirm = { confirming = false; vm.generate { nav.navigate(Routes.inboundReview(vm.localId)) } },
+        onDismiss = { confirming = false })
+}
+
+/**
+ * Popup xác nhận trước khi sinh chi tiết (M036): mọi thông tin đã nhập của nhóm hàng — người lập, sản phẩm, ngày nhập lô, ngày lên kệ,
+ * số box, mã box đầu/cuối, vị trí nhận (chọn tầng "Tất cả": số box từng tầng), quy cách, tổng dự kiến, mã lô, lý do nhập.
+ */
+@Composable
+private fun InboundConfirmDialog(
+    vm: InboundViewModel,
+    product: ProductEntity?,
+    preview: GroupPreview,
+    locations: List<LocationEntity>,
+    projection: Projection?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val f = vm.form
+    val range = preview.range as? RangeResult.Ok
+    val count = range?.codes?.size ?: 0
+    val placement = if (f.locationId == ALL_TIERS) {
+        vm.allTiersPlan(f.shelfId, product, count, projection).orEmpty().groupingBy { it }.eachCount()
+            .map { (l, n) -> "${l.shelfCode} / ${l.tierName} · ${boxText(n)}" }.joinToString("\n").ifEmpty { "—" }
+    } else {
+        locations.firstOrNull { it.id == f.locationId }?.let { "${it.shelfCode} / ${it.tierName}" } ?: "—"
+    }
+    ReceiptConfirmDialog(
+        title = stringResource(R.string.inbound_confirm_title),
+        message = stringResource(R.string.inbound_confirm_message),
+        fields = listOf(
+            stringResource(R.string.receipt_field_creator) to vm.creator,
+            stringResource(R.string.field_product) to (product?.canonicalCode ?: "—"),
+            stringResource(R.string.field_received_date) to Fmt.date(f.receivedDate),
+            stringResource(R.string.field_shelved_date) to Fmt.date(f.shelvedDate),
+            stringResource(R.string.field_box_count) to boxText(count),
+            stringResource(R.string.field_first_box) to (range?.first?.value ?: "—"),
+            stringResource(R.string.field_last_box) to (range?.last?.value ?: "—"),
+            stringResource(R.string.inbound_field_location) to placement,
+            stringResource(R.string.field_pack_size) to (f.packSize.toIntOrNull()?.let { pcsText(it) } ?: "—"),
+            stringResource(R.string.inbound_preview_total) to pcsText(preview.totalPcs),
+            stringResource(R.string.inbound_confirm_batch) to f.externalBatchCode.ifBlank { "—" },
+            stringResource(R.string.field_reason_inbound) to vm.reason.ifBlank { "—" },
+        ),
+        confirmText = stringResource(R.string.inbound_confirm_generate),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
 }
 
 /** Ô "Tầng" hiển thị số tầng như mockup ("1"), lấy từ tên tầng "Tầng 1"; không tách được thì giữ tên. */

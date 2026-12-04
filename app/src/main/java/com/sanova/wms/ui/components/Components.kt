@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,7 +68,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +78,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.alpha
@@ -103,6 +110,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sanova.wms.R
 import com.sanova.wms.core.domain.BusinessStatus
+import com.sanova.wms.core.domain.PackSizes
 import com.sanova.wms.core.domain.TransportState
 import com.sanova.wms.ui.theme.SanovaColors
 import com.sanova.wms.ui.theme.SanovaIcons
@@ -112,6 +120,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
 
 // Kích thước trong file này đo từ "Sanova Final MockUp.svg" (1 đơn vị SVG = 1 dp).
 
@@ -136,6 +145,16 @@ object Fmt {
 
 @Composable fun pcsText(n: Int): String = stringResource(R.string.unit_pcs, n)
 @Composable fun boxText(n: Int): String = pluralStringResource(R.plurals.unit_boxes, n, n)
+
+/**
+ * Box tại một vị trí theo từng quy cách, mỗi số PCS/box một dòng, PCS tăng dần: "5 box × 48 PCS", dòng dưới "7 box × 50 PCS".
+ * Các quy cách khác nhau không bị gộp thành một tổng. Vị trí trống: "0 box · 0 PCS".
+ */
+@Composable
+fun boxSpecText(pcsPerBox: List<Int>): String {
+    if (pcsPerBox.isEmpty()) return "${boxText(0)} · ${pcsText(0)}"
+    return pcsPerBox.groupingBy { it }.eachCount().toSortedMap().map { (pcs, n) -> "${boxText(n)} × ${pcsText(pcs)}" }.joinToString("\n")
+}
 
 // ---------------------------------------------------------------- khung màn hình
 
@@ -652,6 +671,7 @@ fun TextInput(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     showLabel: Boolean = true,
     trailingPadding: Dp = Spacing.md,
+    focusRequester: FocusRequester? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -663,7 +683,7 @@ fun TextInput(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().semantics {
+            modifier = Modifier.fillMaxWidth().let { m -> focusRequester?.let { m.focusRequester(it) } ?: m }.semantics {
                 contentDescription = label
                 if (error != null) this.error(error)
             },
@@ -737,6 +757,49 @@ fun NumberInput(label: String, value: String, onValueChange: (String) -> Unit, m
     supporting: String? = null, required: Boolean = false, enabled: Boolean = true) {
     TextInput(label, value, { v -> onValueChange(v.filter { it.isDigit() }.take(6)) }, modifier, error, supporting, required,
         keyboardType = KeyboardType.Number, enabled = enabled)
+}
+
+private const val PACK_OTHER = "other"
+
+/**
+ * Ô quy cách (PCS/box) dùng chung cho mọi nghiệp vụ: gõ thẳng số vào ô, hoặc chạm mũi tên để chọn nhanh 48 / 50 PCS/box
+ * ([PackSizes.common]); "Nhập số khác" xóa giá trị chọn nhanh rồi đưa con trỏ vào ô để gõ. Màn gọi kiểm tra giới hạn bằng [PackSizes.parse].
+ */
+@Composable
+fun PackSizeField(label: String, value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, error: String? = null,
+    required: Boolean = false) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var typeOther by remember { mutableIntStateOf(0) }
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val quick = PackSizes.common.any { "$it" == value }
+    TextInput(label, value, { v -> onValueChange(v.filter { it.isDigit() }.take(5)) }, modifier, error,
+        supporting = stringResource(R.string.pack_size_hint), required = required, keyboardType = KeyboardType.Number,
+        focusRequester = focus, trailingPadding = 0.dp,
+        trailing = {
+            IconButton(onClick = { open = true }, modifier = Modifier.size(48.dp)) {
+                Icon(SanovaIcons.ChevronDown, contentDescription = stringResource(R.string.common_select_label, label), tint = SanovaColors.OnSurface)
+            }
+        })
+    // Đợi bảng chọn đóng hẳn rồi mới đưa con trỏ vào ô: khi bảng còn mở, ô nhập không nhận được tiêu điểm.
+    LaunchedEffect(typeOther) {
+        if (typeOther == 0) return@LaunchedEffect
+        delay(200)
+        runCatching { focus.requestFocus() }
+        keyboard?.show()
+    }
+    if (open) SelectorSheet(label,
+        PackSizes.common.map { SelectorOption("$it", stringResource(R.string.pack_size_option, it)) } +
+            SelectorOption(PACK_OTHER, stringResource(R.string.pack_size_other), stringResource(R.string.pack_size_other_hint)),
+        if (quick) value else if (value.isNotEmpty()) PACK_OTHER else null,
+        { o ->
+            open = false
+            if (o.id == PACK_OTHER) {
+                if (quick) onValueChange("")
+                typeOther++
+            } else onValueChange(o.id)
+        },
+        { open = false }, searchable = false)
 }
 
 /** Ô chọn từ danh mục (không cho gõ tự do): giá trị R16, mũi tên xuống bên phải. */
@@ -1069,12 +1132,15 @@ private fun FilterDropdown(f: FilterField, selectedId: String?, onSelect: (Strin
 
 // ---------------------------------------------------------------- hộp thoại
 
-/** Khung hộp thoại D01/D02: rộng gần hết màn (lề 8), bo 24, viền #DCE5E8, tiêu đề Bold 22. */
+/**
+ * Khung hộp thoại D01/D02: rộng gần hết màn (lề 8), bo 24, viền #DCE5E8, tiêu đề Bold 22.
+ * Lề trên/dưới 24 để hộp thoại dài (xác nhận phiếu nhiều box) không chạm mép màn hình.
+ */
 @Composable
 fun SanovaDialog(onDismiss: () -> Unit, title: String, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = Spacing.sm),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = Spacing.sm, vertical = Spacing.xl),
             shape = RoundedCornerShape(24.dp),
             color = SanovaColors.Surface,
             border = BorderStroke(1.dp, SanovaColors.OutlineVariant),
@@ -1106,6 +1172,56 @@ fun ConfirmDialog(title: String, message: String, confirmText: String, onConfirm
             } else {
                 PrimaryButton(confirmText, onConfirm, Modifier.weight(1f))
             }
+        }
+    }
+}
+
+/** Một box trong hộp thoại xác nhận phiếu: mã box, mã sản phẩm, vị trí "T001 / Tầng 1", số PCS. */
+data class ConfirmBox(val code: String, val productCode: String, val location: String?, val pcs: Int)
+
+/**
+ * Hộp thoại xác nhận trước khi lưu phiếu xuất, phiếu điều chuyển hoặc sinh chi tiết nhập kho: toàn bộ thông tin đã nhập và
+ * danh sách box để nhân viên soát lại; chỉ khi bấm nút xác nhận mới thực hiện. Phần thông tin cuộn được khi phiếu dài,
+ * hai nút luôn nằm ở đáy hộp thoại.
+ */
+@Composable
+fun ReceiptConfirmDialog(
+    title: String,
+    message: String,
+    fields: List<Pair<String, String>>,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    boxes: List<ConfirmBox> = emptyList(),
+) {
+    SanovaDialog(onDismiss, title) {
+        Spacer(Modifier.height(Spacing.sm))
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = SanovaColors.OnSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.sm))
+        Spacer(Modifier.height(Spacing.lg))
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            InfoCard { fields.forEach { (label, value) -> KeyValue(label, value) } }
+            if (boxes.isNotEmpty()) {
+                Text(stringResource(R.string.confirm_boxes_title, boxes.size), style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface,
+                    modifier = Modifier.padding(start = Spacing.sm, top = Spacing.lg, bottom = Spacing.sm))
+                SanovaCard(contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)) {
+                    boxes.forEachIndexed { i, b ->
+                        if (i > 0) HorizontalDivider(thickness = 1.dp, color = SanovaColors.OutlineVariant)
+                        Row(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(end = Spacing.sm)) {
+                                Text(b.code, style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface)
+                                Text(listOfNotNull(b.productCode, b.location).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                                    color = SanovaColors.OnSurfaceVariant)
+                            }
+                            Text(pcsText(b.pcs), style = MaterialTheme.typography.titleSmall, color = SanovaColors.OnSurface)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.xl))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            SecondaryButton(stringResource(R.string.confirm_check_again), onDismiss, Modifier.weight(1f))
+            PrimaryButton(confirmText, onConfirm, Modifier.weight(1f))
         }
     }
 }

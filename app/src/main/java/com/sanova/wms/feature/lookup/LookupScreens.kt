@@ -86,6 +86,7 @@ import com.sanova.wms.ui.components.SearchField
 import com.sanova.wms.ui.components.SectionTitle
 import com.sanova.wms.ui.components.SelectorOption
 import com.sanova.wms.ui.components.TopBarIcon
+import com.sanova.wms.ui.components.boxSpecText
 import com.sanova.wms.ui.components.boxText
 import com.sanova.wms.ui.components.errorText
 import com.sanova.wms.ui.components.pcsText
@@ -283,12 +284,11 @@ fun LookupScreen(nav: NavController, showBack: Boolean, vm: LookupViewModel = hi
                 val list = locations.filter { (shelfSel == null || it.shelfCode == shelfSel) && (tierSel == null || it.tierName == tierSel) }
                 val rows = list.chunked(2)
                 items(rows.size) { i ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    // Mỗi quy cách một dòng (không gộp 48 và 50 PCS/box); hai thẻ cùng hàng cao bằng nhau.
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         rows[i].forEach { l ->
                             val here = shelfByLocation[l.id].orEmpty()
-                            val pcs = here.map { it.box.onShelfPcs }.distinct()
-                            LocationTile(l.label(), if (pcs.size == 1) stringResource(R.string.select_source_uniform, here.size, pcs.first())
-                                else "${boxText(here.size)} · ${pcsText(here.sumOf { it.box.onShelfPcs })}", Modifier.weight(1f)) { nav.navigate(Routes.location(l.id)) }
+                            LocationTile(l.label(), boxSpecText(here.map { it.box.onShelfPcs }), Modifier.weight(1f).fillMaxHeight()) { nav.navigate(Routes.location(l.id)) }
                         }
                         if (rows[i].size == 1) Spacer(Modifier.weight(1f))
                     }

@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +44,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import com.sanova.wms.R
 import com.sanova.wms.core.data.db.LocationEntity
+import com.sanova.wms.core.data.db.ReceiptEntity
 import com.sanova.wms.core.data.db.ReceiptLineEntity
 import com.sanova.wms.core.data.repo.CatalogRepository
 import com.sanova.wms.core.data.repo.CompleteResult
@@ -64,6 +67,7 @@ import com.sanova.wms.ui.components.Banner
 import com.sanova.wms.ui.components.BannerKind
 import com.sanova.wms.ui.components.BottomActions
 import com.sanova.wms.ui.components.BoxRow
+import com.sanova.wms.ui.components.ConfirmBox
 import com.sanova.wms.ui.components.DataStamp
 import com.sanova.wms.ui.components.DateInput
 import com.sanova.wms.ui.components.EmptyState
@@ -74,6 +78,7 @@ import com.sanova.wms.ui.components.Fmt
 import com.sanova.wms.ui.components.InfoCard
 import com.sanova.wms.ui.components.KeyValue
 import com.sanova.wms.ui.components.PageColumn
+import com.sanova.wms.ui.components.ReceiptConfirmDialog
 import com.sanova.wms.ui.components.RemovableChip
 import com.sanova.wms.ui.components.SanovaCard
 import com.sanova.wms.ui.components.ShelfIcon
@@ -87,6 +92,7 @@ import com.sanova.wms.ui.components.StepIndicator
 import com.sanova.wms.ui.components.TextInput
 import com.sanova.wms.ui.components.TopBarIcon
 import com.sanova.wms.ui.components.UnsavedChangesDialog
+import com.sanova.wms.ui.components.boxSpecText
 import com.sanova.wms.ui.components.boxText
 import com.sanova.wms.ui.components.pcsText
 import com.sanova.wms.ui.nav.Routes
@@ -358,12 +364,11 @@ fun BoxSelectScreen(nav: NavController, vm: MoveViewModel = hiltViewModel()) {
                 }
                 item { SectionTitle(stringResource(R.string.select_list_plain), Modifier.padding(top = Spacing.sm)) }
                 items(sources.chunked(2).size) { i ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    // Mỗi quy cách một dòng (không gộp 48 và 50 PCS/box); hai thẻ cùng hàng cao bằng nhau.
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         sources.chunked(2)[i].forEach { l ->
                             val here = byLocation[l.id].orEmpty()
-                            val pcs = here.map { it.box.onShelfPcs }.distinct()
-                            SourceCard(l.label(), if (pcs.size == 1) stringResource(R.string.select_source_uniform, here.size, pcs.first())
-                                else "${boxText(here.size)} · ${pcsText(here.sumOf { it.box.onShelfPcs })}", Modifier.weight(1f)) { vm.chooseSource(l.id) }
+                            SourceCard(l.label(), boxSpecText(here.map { it.box.onShelfPcs }), Modifier.weight(1f).fillMaxHeight()) { vm.chooseSource(l.id) }
                         }
                         if (sources.chunked(2)[i].size == 1) Spacer(Modifier.weight(1f))
                     }
@@ -610,13 +615,12 @@ fun MoveReviewScreen(nav: NavController, vm: MoveViewModel = hiltViewModel()) {
     val projection by vm.projection.collectAsState()
     val locations by vm.locations.collectAsState()
     var saving by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     val receipt = r ?: return
     val isTransfer = receipt.type == ReceiptType.TRANSFER.wire
     ScreenScaffold(stringResource(if (isTransfer) R.string.transfer_review_title else R.string.issue_review_title), onBack = { nav.popBackStack() }, bottomBar = {
-        BottomActions(stringResource(if (isTransfer) R.string.transfer_save else R.string.issue_save), {
-            saving = true
-            vm.complete { nav.navigate(Routes.saved(vm.localId)) { popUpTo(Routes.HOME) } }.invokeOnCompletion { saving = false }
-        }, loading = saving,
+        // Lưu phiếu chỉ sau khi nhân viên xem lại toàn bộ thông tin trong popup và bấm "Xác nhận lưu".
+        BottomActions(stringResource(if (isTransfer) R.string.transfer_save else R.string.issue_save), { confirming = true }, loading = saving,
             secondaryText = stringResource(if (isTransfer) R.string.transfer_change_destination else R.string.issue_edit_selection),
             onSecondary = { nav.popBackStack() })
     }) { padding ->
@@ -670,4 +674,72 @@ fun MoveReviewScreen(nav: NavController, vm: MoveViewModel = hiltViewModel()) {
             items(lines.size, key = { lines[it].lineId }) { i -> MoveLineRow(lines[i], locations, projection) }
         }
     }
+    if (confirming) MoveConfirmDialog(receipt, lines, isTransfer, vm.creator, vm.reason, departments.firstOrNull { it.id == receipt.departmentId }?.name,
+        locations, projection,
+        onConfirm = {
+            confirming = false
+            saving = true
+            vm.complete { nav.navigate(Routes.saved(vm.localId)) { popUpTo(Routes.HOME) } }.invokeOnCompletion { saving = false }
+        },
+        onDismiss = { confirming = false })
+}
+
+/**
+ * Popup xác nhận trước khi lưu phiếu xuất (Bộ phận nhận, Người lập, Ngày giao, Lý do giao, Vị trí nguồn, Tổng lượng) hoặc phiếu
+ * điều chuyển (Người lập, Ngày, Lý do, Nguồn và Đích kèm số box hiện tại → dự kiến, Tổng lượng), cùng danh sách từng box.
+ */
+@Composable
+private fun MoveConfirmDialog(
+    receipt: ReceiptEntity,
+    lines: List<ReceiptLineEntity>,
+    isTransfer: Boolean,
+    creator: String,
+    reason: String,
+    departmentName: String?,
+    locations: List<LocationEntity>,
+    projection: Projection?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val locs = locations.associateBy { it.id }
+    val total = "${boxText(lines.size)} · ${pcsText(lines.sumOf { it.actualPcs })}"
+    val sources = lines.mapNotNull { l -> locs[l.sourceLocationId]?.label() ?: l.sourceLocationCode }.distinct().joinToString(", ").ifEmpty { "—" }
+    val fields = if (isTransfer) {
+        val src = locs[lines.firstOrNull()?.sourceLocationId]
+        val dst = locs[lines.firstOrNull()?.destLocationId]
+        val srcText = src?.let { l ->
+            val now = projection?.occupancy?.get(l.id) ?: l.occupiedSlots
+            l.label() + "\n" + stringResource(R.string.transfer_box_change, now, now - lines.size)
+        } ?: sources
+        val dstText = dst?.let { l ->
+            val now = projection?.occupancy?.get(l.id) ?: l.occupiedSlots
+            l.label() + "\n" + stringResource(R.string.transfer_box_change, now, now + lines.size)
+        } ?: lines.firstOrNull()?.destLocationCode ?: "—"
+        listOf(
+            stringResource(R.string.receipt_field_creator) to creator,
+            stringResource(R.string.field_transfer_date) to Fmt.date(receipt.businessDate),
+            stringResource(R.string.field_reason_transfer) to reason.ifBlank { "—" },
+            stringResource(R.string.field_source_location) to srcText,
+            stringResource(R.string.field_destination_location) to dstText,
+            stringResource(R.string.receipt_field_total) to total,
+        )
+    } else {
+        listOf(
+            stringResource(R.string.field_department_receive) to (departmentName ?: "—"),
+            stringResource(R.string.receipt_field_creator) to creator,
+            stringResource(R.string.field_issue_date) to Fmt.date(receipt.businessDate),
+            stringResource(R.string.field_reason_issue) to reason.ifBlank { "—" },
+            stringResource(R.string.field_source_location) to sources,
+            stringResource(R.string.receipt_field_total) to total,
+        )
+    }
+    ReceiptConfirmDialog(
+        title = stringResource(if (isTransfer) R.string.transfer_confirm_title else R.string.issue_confirm_title),
+        message = stringResource(if (isTransfer) R.string.transfer_confirm_message else R.string.issue_confirm_message),
+        fields = fields,
+        confirmText = stringResource(R.string.confirm_save),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        boxes = lines.map { ConfirmBox(it.boxCode, it.productCode, locs[it.sourceLocationId]?.label() ?: it.sourceLocationCode, it.actualPcs) },
+    )
 }

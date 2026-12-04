@@ -56,6 +56,9 @@
     <string name="common_select_label">Select %1$s</string>
     <string name="common_selected">Selected</string>
     <string name="common_status">Status</string>
+    <string name="confirm_boxes_title">Boxes (%1$s)</string>
+    <string name="confirm_check_again">Check again</string>
+    <string name="confirm_save">Confirm and save</string>
     <string name="data_loaded_at">Data loaded at %1$s</string>
     <string name="data_none">No data yet</string>
     <string name="day_today">Today · %1$s</string>
@@ -115,6 +118,7 @@
     <string name="err_offline">No connection. This action needs the server.</string>
     <string name="err_original_issue_required">A return must reference the original issue line.</string>
     <string name="err_original_replaced">The original receipt already has a replacement.</string>
+    <string name="err_pack_size">Pack size must be a number from 1 to 10,000 PCS/box.</string>
     <string name="err_payload_mismatch">The receipt differs from what was sent earlier with the same operation ID.</string>
     <string name="err_pcs_exceeds_pack">Actual PCS exceed the pack size.</string>
     <string name="err_process_interrupted">The previous send was interrupted. Awaiting verification.</string>
@@ -177,6 +181,7 @@
     <string name="field_shelved_date">Shelved date</string>
     <string name="field_source_location">Source location</string>
     <string name="field_tier">Tier</string>
+    <string name="field_transfer_date">Transfer date</string>
     <string name="field_warehouse">Warehouse</string>
     <string name="filter_all">All</string>
     <string name="filter_apply_count">Apply (%1$s)</string>
@@ -222,6 +227,10 @@
     <string name="inbound_err_shelved">Shelved date cannot be before the received date or after today.</string>
     <string name="inbound_field_box_count">Box codes</string>
     <string name="inbound_field_location">Receiving location</string>
+    <string name="inbound_confirm_batch">Batch code</string>
+    <string name="inbound_confirm_generate">Confirm and generate</string>
+    <string name="inbound_confirm_message">Check the details you entered. The box lines are generated only after you confirm.</string>
+    <string name="inbound_confirm_title">Confirm stock receipt details</string>
     <string name="inbound_generate">Generate lines</string>
     <string name="inbound_groups_existing">This receipt already has %1$s groups, %2$s lines</string>
     <string name="inbound_loose_add">Add line</string>
@@ -235,6 +244,8 @@
     <string name="inbound_save">Save inbound</string>
     <string name="inbound_view_review">Review</string>
     <string name="issue_edit_selection">Edit selection</string>
+    <string name="issue_confirm_message">Check the stock issue details. The receipt is saved on this device only after you confirm.</string>
+    <string name="issue_confirm_title">Confirm stock issue</string>
     <string name="issue_lines_title">Boxes for the department</string>
     <string name="issue_review_title">Issue check</string>
     <string name="issue_save">Save issue</string>
@@ -336,6 +347,10 @@
     <string name="offline_loaded_message">Data loaded at %1$s.</string>
     <string name="offline_message">Using data saved on this device.</string>
     <string name="offline_title">Offline</string>
+    <string name="pack_size_hint">Pick 48 or 50 with the arrow, or type another number.</string>
+    <string name="pack_size_option">%1$s PCS/box</string>
+    <string name="pack_size_other">Enter another number</string>
+    <string name="pack_size_other_hint">Type the pack size in the field</string>
     <string name="pin_confirm">Confirm PIN</string>
     <string name="pin_invalid">The PIN must be 6–8 digits.</string>
     <string name="pin_mismatch">The PINs do not match.</string>
@@ -491,6 +506,7 @@
     <string name="return_no_issue_lines_hint">Only issued and synced boxes can be returned.</string>
     <string name="return_original_on_shelf">The original box is on a shelf — merge into it or use a new box</string>
     <string name="return_original_used">Original box already used in another line</string>
+    <string name="return_pack_new">New box pack size (PCS/box)</string>
     <string name="return_pack_original">Original pack (PCS/box)</string>
     <string name="return_pick_container">Choose a box to merge into</string>
     <string name="return_related_issue">Related issue</string>
@@ -574,7 +590,6 @@
     <string name="select_list_title_plain">Box list</string>
     <string name="select_search_placeholder">Search name, item code, box code, shelf or tier</string>
     <string name="select_selected_count">Selected (%1$s)</string>
-    <string name="select_source_uniform">%1$s boxes × %2$s PCS</string>
     <string name="select_total">Quantity selected</string>
     <string name="shelf_add">Add shelf</string>
     <string name="shelf_capacity_total">Total capacity</string>
@@ -678,6 +693,8 @@
     <string name="transfer_box_change">%1$s → %2$s boxes</string>
     <string name="transfer_change_destination">Change location</string>
     <string name="transfer_choose_destination">Choose destination</string>
+    <string name="transfer_confirm_message">Check the transfer details. The receipt is saved on this device only after you confirm.</string>
+    <string name="transfer_confirm_title">Confirm transfer</string>
     <string name="transfer_current_to_projected">Current → Projected</string>
     <string name="transfer_destination">Destination</string>
     <string name="transfer_destination_title">Destination</string>

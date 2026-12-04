@@ -53,6 +53,7 @@ import com.sanova.wms.core.domain.BusinessCalendar
 import com.sanova.wms.core.domain.ContainerKind
 import com.sanova.wms.core.domain.ErrorCodes
 import com.sanova.wms.core.domain.Limits
+import com.sanova.wms.core.domain.PackSizes
 import com.sanova.wms.core.domain.ProjectedBox
 import com.sanova.wms.core.domain.ReturnMode
 import com.sanova.wms.feature.inbound.issueText
@@ -70,6 +71,7 @@ import com.sanova.wms.ui.components.KeyValue
 import com.sanova.wms.ui.components.LoadingBlock
 import com.sanova.wms.ui.components.NumberInput
 import com.sanova.wms.ui.components.OfflineBanner
+import com.sanova.wms.ui.components.PackSizeField
 import com.sanova.wms.ui.components.PageColumn
 import com.sanova.wms.ui.components.Pill
 import com.sanova.wms.ui.components.SanovaCard
@@ -170,6 +172,8 @@ class ReturnViewModel @Inject constructor(
         private set
     var containerBoxId by mutableStateOf<String?>(null)
     var newCodeInput by mutableStateOf("")
+    /** Quy cách (PCS/box) của thùng mới: mặc định bằng quy cách thùng gốc; chọn 48 / 50 hoặc gõ số khác. */
+    var newPackInput by mutableStateOf("")
     var destinationId by mutableStateOf<String?>(null)
     var lineNote by mutableStateOf("")
     var issues by mutableStateOf<List<Issue>>(emptyList())
@@ -271,7 +275,7 @@ class ReturnViewModel @Inject constructor(
     }
 
     private fun resetLine() {
-        mode = null; pcsInput = ""; kind = null; containerBoxId = null; newCodeInput = ""; destinationId = null; lineNote = ""
+        mode = null; pcsInput = ""; kind = null; containerBoxId = null; newCodeInput = ""; newPackInput = ""; destinationId = null; lineNote = ""
     }
 
     fun originalBox(c: ReturnCandidate): ProjectedBox? = projection.value?.boxes?.get(c.boxId)
@@ -298,7 +302,12 @@ class ReturnViewModel @Inject constructor(
         kind = k
         containerBoxId = null
         if (k == ContainerKind.EXISTING) destinationId = null
+        if (k == ContainerKind.NEW && newPackInput.isEmpty()) newPackInput = chosen?.packSize?.toString() ?: ""
     }
+
+    /** Quy cách ghi cho dòng hoàn: thùng mới theo ô "Quy cách thùng mới" (ô chưa hợp lệ thì tạm giữ quy cách gốc), còn lại theo thùng gốc. */
+    private fun linePackSize(c: ReturnCandidate, k: ContainerKind?): Int =
+        if (k == ContainerKind.NEW) PackSizes.parse(newPackInput) ?: c.packSize else c.packSize
 
     fun pcs(): Int = pcsInput.toIntOrNull() ?: 0
 
@@ -371,7 +380,9 @@ class ReturnViewModel @Inject constructor(
                     projection.value?.byCode(parsed.value) != null || otherLines().any { it.newBoxCode == parsed.value } ->
                         errs["newCode"] = Issue(ErrorCodes.BOX_CODE_EXISTS, "newCode", params = mapOf("code" to parsed.value))
                 }
-                if (pcs > c.packSize) errs["pcs"] = Issue(ErrorCodes.CONTAINER_OVERFLOW, "pcs")
+                val pack = PackSizes.parse(newPackInput)
+                if (pack == null) errs["pack"] = Issue("INVALID_PACK_SIZE", "pack")
+                else if (pcs > pack) errs["pcs"] = Issue(ErrorCodes.CONTAINER_OVERFLOW, "pcs")
             }
         }
         if (k == ContainerKind.ORIGINAL || k == ContainerKind.NEW) {
@@ -405,7 +416,7 @@ class ReturnViewModel @Inject constructor(
             lineId = ownLineId, receiptLocalId = localId, groupId = null, lineNo = 0, productId = c.productId,
             productCode = c.productCode, boxId = null, boxCode = c.boxCode, batchId = src?.batchId, receivedDate = src?.receivedDate,
             externalBatchCode = src?.externalBatchCode, shelvedDate = null, sourceLocationId = null, sourceLocationCode = null,
-            destLocationId = dest?.id, destLocationCode = dest?.code, packSize = c.packSize, actualPcs = pcs(), returnMode = mode?.name,
+            destLocationId = dest?.id, destLocationCode = dest?.code, packSize = linePackSize(c, k), actualPcs = pcs(), returnMode = mode?.name,
             originalIssueLineId = c.issueLineId, sourceBoxId = c.boxId, containerKind = k?.name,
             containerBoxId = when (k) { ContainerKind.EXISTING -> existing?.box?.id; ContainerKind.NEW -> newContainerId; else -> null },
             newBoxCode = if (k == ContainerKind.NEW) BoxCode.parseOrNull(newCodeInput)?.value else null,
@@ -443,6 +454,7 @@ class ReturnViewModel @Inject constructor(
         kind = l.containerKind?.let { k -> ContainerKind.entries.firstOrNull { it.name == k } }
         containerBoxId = if (kind == ContainerKind.EXISTING) l.containerBoxId else null
         newCodeInput = if (kind == ContainerKind.NEW) l.newBoxCode ?: "" else ""
+        newPackInput = if (kind == ContainerKind.NEW) l.packSize.toString() else ""
         destinationId = if (kind == ContainerKind.EXISTING) null else l.destLocationId
         lineNote = l.note ?: ""
     }
@@ -490,7 +502,7 @@ private fun FieldError(issue: Issue?) {
 fun containerText(l: ReceiptLineEntity, existingCode: String?): String = when (l.containerKind) {
     ContainerKind.ORIGINAL.name -> stringResource(R.string.return_container_original_short, l.boxCode)
     ContainerKind.EXISTING.name -> stringResource(R.string.return_container_existing_short, existingCode ?: "—")
-    ContainerKind.NEW.name -> stringResource(R.string.return_container_new_short, l.newBoxCode ?: "—")
+    ContainerKind.NEW.name -> stringResource(R.string.return_container_new_short, l.newBoxCode ?: "—") + " · " + stringResource(R.string.pack_size_option, l.packSize)
     else -> "—"
 }
 
@@ -644,9 +656,16 @@ fun ReturnFormScreen(nav: NavController, vm: ReturnViewModel = hiltViewModel()) 
                         val pb = vm.containerBoxId?.let { vm.projection.value?.boxes?.get(it) }
                         SelectorField(stringResource(R.string.return_pick_container), pb?.box?.boxCode, { picker = "container" }, required = true)
                     }
-                    ContainerKind.NEW -> item {
-                        TextInput(stringResource(R.string.field_new_box_code), vm.newCodeInput, { vm.newCodeInput = it.uppercase().take(16) }, required = true,
-                            error = e["newCode"]?.let { errorText(it.code, it.params) })
+                    ContainerKind.NEW -> {
+                        item {
+                            TextInput(stringResource(R.string.field_new_box_code), vm.newCodeInput, { vm.newCodeInput = it.uppercase().take(16) }, required = true,
+                                error = e["newCode"]?.let { errorText(it.code, it.params) })
+                        }
+                        // Thùng mới có thể khác quy cách thùng gốc: chọn 48 / 50 PCS/box hoặc gõ số khác.
+                        item {
+                            PackSizeField(stringResource(R.string.return_pack_new), vm.newPackInput, { vm.newPackInput = it }, required = true,
+                                error = e["pack"]?.let { stringResource(R.string.err_pack_size) })
+                        }
                     }
                     else -> {}
                 }

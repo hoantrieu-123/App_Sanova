@@ -257,6 +257,8 @@ class ReceiptRepository @Inject constructor(
                 }
                 ReceiptType.RETURN -> {
                     if (l.originalIssueLineId == null) issues += Issue("ORIGINAL_ISSUE_REQUIRED", "originalIssueLineId", l.lineId)
+                    // Thùng mới có quy cách riêng (chọn ở form): số PCS hoàn không được vượt quy cách đó.
+                    if (l.containerKind == ContainerKind.NEW.name && l.actualPcs > l.packSize) issues += Issue("CONTAINER_OVERFLOW", "actualPcs", l.lineId)
                     if (l.containerKind != ContainerKind.EXISTING.name) l.destLocationId?.let { slots[it] = (slots[it] ?: 0) + 1 }
                 }
             }

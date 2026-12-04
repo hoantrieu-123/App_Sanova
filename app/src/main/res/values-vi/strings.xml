@@ -56,6 +56,9 @@
     <string name="common_select_label">Chọn %1$s</string>
     <string name="common_selected">Đã chọn</string>
     <string name="common_status">Trạng thái</string>
+    <string name="confirm_boxes_title">Danh sách box (%1$s)</string>
+    <string name="confirm_check_again">Kiểm tra lại</string>
+    <string name="confirm_save">Xác nhận lưu</string>
     <string name="data_loaded_at">Dữ liệu tải lúc %1$s</string>
     <string name="data_none">Chưa có dữ liệu</string>
     <string name="day_today">Hôm nay · %1$s</string>
@@ -115,6 +118,7 @@
     <string name="err_offline">Chưa có mạng. Thao tác này cần kết nối máy chủ.</string>
     <string name="err_original_issue_required">Hoàn hàng phải chọn dòng xuất gốc.</string>
     <string name="err_original_replaced">Phiếu gốc đã có bản thay thế.</string>
+    <string name="err_pack_size">Quy cách phải là số từ 1 đến 10.000 PCS/box.</string>
     <string name="err_payload_mismatch">Nội dung phiếu khác bản đã gửi trước đó với cùng mã thao tác.</string>
     <string name="err_pcs_exceeds_pack">PCS thực tế vượt quy cách box.</string>
     <string name="err_process_interrupted">Lần gửi trước bị gián đoạn. Đang chờ xác minh.</string>
@@ -177,6 +181,7 @@
     <string name="field_shelved_date">Ngày lên kệ</string>
     <string name="field_source_location">Vị trí nguồn</string>
     <string name="field_tier">Tầng</string>
+    <string name="field_transfer_date">Ngày điều chuyển</string>
     <string name="field_warehouse">Kho</string>
     <string name="filter_all">Tất cả</string>
     <string name="filter_apply_count">Áp dụng (%1$s)</string>
@@ -222,6 +227,10 @@
     <string name="inbound_err_shelved">Ngày lên kệ không được trước ngày nhập lô hoặc sau hôm nay.</string>
     <string name="inbound_field_box_count">Số mã box</string>
     <string name="inbound_field_location">Vị trí nhận</string>
+    <string name="inbound_confirm_batch">Mã lô</string>
+    <string name="inbound_confirm_generate">Xác nhận sinh</string>
+    <string name="inbound_confirm_message">Kiểm tra lại thông tin đã nhập. Chi tiết từng box chỉ được sinh sau khi bạn xác nhận.</string>
+    <string name="inbound_confirm_title">Xác nhận thông tin nhập kho</string>
     <string name="inbound_generate">Sinh chi tiết</string>
     <string name="inbound_groups_existing">Phiếu đã có %1$s nhóm, %2$s dòng</string>
     <string name="inbound_loose_add">Thêm dòng</string>
@@ -235,6 +244,8 @@
     <string name="inbound_save">Lưu phiếu nhập</string>
     <string name="inbound_view_review">Xem lại</string>
     <string name="issue_edit_selection">Sửa lựa chọn</string>
+    <string name="issue_confirm_message">Kiểm tra lại thông tin phiếu xuất. Phiếu chỉ được lưu vào thiết bị sau khi bạn xác nhận.</string>
+    <string name="issue_confirm_title">Xác nhận phiếu xuất</string>
     <string name="issue_lines_title">Box giao cho bộ phận</string>
     <string name="issue_review_title">Đối chiếu xuất</string>
     <string name="issue_save">Lưu phiếu xuất</string>
@@ -336,6 +347,10 @@
     <string name="offline_loaded_message">Dữ liệu đã tải lúc %1$s.</string>
     <string name="offline_message">Đang dùng dữ liệu đã lưu trên máy.</string>
     <string name="offline_title">Đang ngoại tuyến</string>
+    <string name="pack_size_hint">Chọn 48 hoặc 50 bằng mũi tên, hoặc gõ số khác.</string>
+    <string name="pack_size_option">%1$s PCS/box</string>
+    <string name="pack_size_other">Nhập số khác</string>
+    <string name="pack_size_other_hint">Gõ quy cách vào ô</string>
     <string name="pin_confirm">Nhập lại PIN</string>
     <string name="pin_invalid">PIN phải gồm 6–8 chữ số.</string>
     <string name="pin_mismatch">Hai lần nhập PIN không khớp.</string>
@@ -491,6 +506,7 @@
     <string name="return_no_issue_lines_hint">Chỉ hoàn được box đã xuất và đã đồng bộ.</string>
     <string name="return_original_on_shelf">Thùng gốc đang trên kệ — gộp vào thùng đó hoặc dùng thùng mới</string>
     <string name="return_original_used">Thùng gốc đã dùng ở dòng khác</string>
+    <string name="return_pack_new">Quy cách thùng mới (PCS/box)</string>
     <string name="return_pack_original">Quy cách gốc (PCS/box)</string>
     <string name="return_pick_container">Chọn thùng để gộp</string>
     <string name="return_related_issue">Phiếu xuất liên quan</string>
@@ -574,7 +590,6 @@
     <string name="select_list_title_plain">Danh sách box</string>
     <string name="select_search_placeholder">Tìm tên, mã hàng, mã box, kệ hoặc tầng</string>
     <string name="select_selected_count">Đã chọn (%1$s)</string>
-    <string name="select_source_uniform">%1$s box × %2$s PCS</string>
     <string name="select_total">Lượng đang chọn</string>
     <string name="shelf_add">Thêm kệ</string>
     <string name="shelf_capacity_total">Tổng sức chứa</string>
@@ -678,6 +693,8 @@
     <string name="transfer_box_change">%1$s → %2$s box</string>
     <string name="transfer_change_destination">Đổi vị trí</string>
     <string name="transfer_choose_destination">Chọn vị trí đích</string>
+    <string name="transfer_confirm_message">Kiểm tra lại thông tin phiếu điều chuyển. Phiếu chỉ được lưu vào thiết bị sau khi bạn xác nhận.</string>
+    <string name="transfer_confirm_title">Xác nhận phiếu điều chuyển</string>
     <string name="transfer_current_to_projected">Hiện tại → Dự kiến</string>
     <string name="transfer_destination">Đích</string>
     <string name="transfer_destination_title">Vị trí đích</string>
