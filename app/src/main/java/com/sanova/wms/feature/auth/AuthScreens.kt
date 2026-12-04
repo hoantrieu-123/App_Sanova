@@ -119,7 +119,10 @@ class AuthViewModel @Inject constructor(val session: SessionManager) : ViewModel
     }
 }
 
-/** M001: thanh trạng thái trắng, đầu trang #102F3D cao 256 (logo 48 + chữ SANOVA Bold 36), ô nhập 52 dp bo 10 viền #DCE5E8. */
+/**
+ * M001: thanh trạng thái trắng, đầu trang #102F3D (logo 48 + chữ SANOVA Bold 36), ô nhập 52 dp bo 10 viền #DCE5E8.
+ * Đầu trang cao 188 (mockup 256): bỏ phần nền trống dưới chữ SANOVA để khối đăng nhập nằm cao hơn (yêu cầu 04/12/2026).
+ */
 @Composable
 fun LoginScreen(lastUsername: String?, vm: AuthViewModel = hiltViewModel()) {
     var username by rememberSaveable { mutableStateOf(lastUsername ?: "") }
@@ -134,7 +137,7 @@ fun LoginScreen(lastUsername: String?, vm: AuthViewModel = hiltViewModel()) {
         // Thanh trạng thái trắng cố định như mockup; chỉ phần dưới cuộn (khi bàn phím mở, đầu trang tối không trượt dưới icon trạng thái).
         Box(Modifier.fillMaxWidth().background(SanovaColors.Surface).statusBarsPadding())
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).imePadding()) {
-            Column(Modifier.fillMaxWidth().height(256.dp).background(SanovaColors.LoginHeader).padding(start = Spacing.xl, top = 34.dp)) {
+            Column(Modifier.fillMaxWidth().height(188.dp).background(SanovaColors.LoginHeader).padding(start = Spacing.xl, top = 34.dp)) {
                 Box(Modifier.size(48.dp).background(SanovaColors.Primary, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Icon(SanovaIcons.LogoBox, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
                 }
