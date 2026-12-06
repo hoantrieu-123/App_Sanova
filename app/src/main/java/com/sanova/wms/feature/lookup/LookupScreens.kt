@@ -335,8 +335,7 @@ fun LookupScreen(nav: NavController, showBack: Boolean, vm: LookupViewModel = hi
                 FilterField("state", SanovaIcons.Box, stringResource(R.string.lookup_filter_state), listOf(
                     SelectorOption("ON_SHELF", stringResource(R.string.box_state_on_shelf)), SelectorOption("ISSUED", stringResource(R.string.box_state_issued))),
                     fieldWidth = 132.dp),
-                FilterField("shelf", SanovaIcons.Box, stringResource(R.string.field_shelf), locations.map { it.shelfCode }.distinct().sorted().map { SelectorOption(it, it) },
-                    image = R.drawable.ic_shelf,
+                FilterField("shelf", SanovaIcons.Shelf, stringResource(R.string.field_shelf), locations.map { it.shelfCode }.distinct().sorted().map { SelectorOption(it, it) },
                     fieldWidth = 113.dp),
                 FilterField("tier", SanovaIcons.History, stringResource(R.string.field_tier), locations.map { it.tierName }.distinct().sorted().map { SelectorOption(it, it) },
                     fieldWidth = 90.dp),

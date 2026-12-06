@@ -127,7 +127,7 @@ err_return_mode_required|Chọn Nguyên box hoặc Hàng lẻ.|Choose Full box o
 err_same_location|Vị trí đích trùng vị trí nguồn.|Destination is the same as the source.
 err_session_expired|Phiên đăng nhập đã hết hạn. Đăng nhập lại khi có mạng.|Your session has expired. Sign in again when online.
 err_shelf_in_use|Kệ đã có phiếu hoặc lịch sử tồn kho nên không xóa được. Hãy chuyển kệ sang Ngừng sử dụng.|This shelf already has receipts or stock history, so it cannot be deleted. Set it to Inactive instead.
-err_snapshot_changed|Có dữ liệu mới trong phạm vi đối soát.|New data arrived within the reconciliation scope.
+err_snapshot_changed|Có dữ liệu mới trong phạm vi kiểm kê.|New data arrived within the stocktake scope.
 err_source_changed|Box %1$s đã đổi vị trí hoặc trạng thái.|Box %1$s changed location or state.
 err_timeout|Không chắc máy chủ đã nhận. App sẽ xác minh trước khi gửi lại.|Not sure the server received it. The app verifies before resending.
 err_tls|Kết nối không an toàn bị từ chối.|Insecure connection refused.
@@ -386,11 +386,11 @@ recon_cause_unsynced|Phiếu chưa đồng bộ|Unsynced receipt
 recon_cause_wrong_location|Đặt sai vị trí|Wrong location
 recon_change_scope|Đổi phạm vi|Change scope
 recon_changed_banner_message|Tải lại phần liên quan trước khi lưu kết quả.|Reload the related part before saving.
-recon_changed_banner_title|Có dữ liệu mới trong phạm vi đối soát|New data in the reconciliation scope
+recon_changed_banner_title|Có dữ liệu mới trong phạm vi kiểm kê|New data in the stocktake scope
 recon_changed_title|Dữ liệu đã thay đổi|Data changed
 recon_empty_title|Không có phiếu trong phạm vi đã chọn.|No receipts in the selected scope.
 recon_filter_attention|Chênh lệch|Differences
-recon_history|Các lần đối soát|Previous runs
+recon_history|Các lần kiểm kê|Previous runs
 recon_item_title|Chi tiết chênh lệch|Difference details
 recon_mismatch_banner|Chưa khớp dữ liệu|Data does not match
 recon_new_data|Dữ liệu mới|New data
@@ -403,25 +403,25 @@ recon_related_receipt|Phiếu liên quan|Related receipt
 recon_reload_related|Tải phần liên quan|Reload related part
 recon_result_insufficient|Chưa đủ dữ liệu|Not enough data
 recon_result_matched|Khớp|Matched
-recon_result_note|Phiếu chờ nằm riêng. Lưu đối soát không đổi tồn.|Pending receipts are listed separately. Saving does not change stock.
-recon_result_title|Kết quả đối soát|Reconciliation result
+recon_result_note|Phiếu chờ nằm riêng. Lưu kiểm kê không đổi tồn.|Pending receipts are listed separately. Saving does not change stock.
+recon_result_title|Kết quả kiểm kê|Stocktake result
 recon_review_again|Xem lại|Review
-recon_run|Tải dữ liệu đối soát|Load reconciliation data
+recon_run|Tải dữ liệu kiểm kê|Load stocktake data
 recon_run_summary|Khớp %1$s · lệch %2$s · thiếu dữ liệu %3$s|%1$s matched · %2$s mismatched · %3$s insufficient
 recon_save_note|Lưu ghi chú|Save note
 recon_saved_at|Thời điểm|Time
 recon_saved_banner_message|Số lượng tồn không thay đổi từ thao tác này.|Stock quantities do not change from this action.
-recon_saved_banner_title|Kết quả đối soát đã được lưu|Reconciliation result saved
+recon_saved_banner_title|Kết quả kiểm kê đã được lưu|Stocktake result saved
 recon_saved_title|Đã lưu ghi chú|Note saved
 recon_scope_incomplete|Phạm vi chưa đủ dữ liệu|Scope lacks data
 recon_scope_incomplete_message|Một phần khoảng ngày nằm trước ngày bắt đầu sổ; kết quả không phủ toàn bộ.|Part of the range is before the ledger start date; results are partial.
 recon_scope_label|Phạm vi|Scope
 recon_server_pending|Phiếu chờ trong phạm vi|Pending receipts in scope
 recon_source_receipt|Phiếu nguồn|Source receipt
-recon_title|Đối soát|Reconciliation
-recon_unavailable|Chưa tải được dữ liệu đối soát|Reconciliation data unavailable
+recon_title|Kiểm kê|Stocktake
+recon_unavailable|Chưa tải được dữ liệu kiểm kê|Stocktake data unavailable
 recon_watermark|Mốc dữ liệu|Data watermark
-recon_watermark_short|Mốc đối soát|Reconciliation point
+recon_watermark_short|Mốc kiểm kê|Stocktake point
 recon_watermark_viewing|Mốc đang xem|Point being viewed
 refresh_failed|Chưa tải được dữ liệu mới|Could not load new data
 replacement_banner_message|Chỉ tạo thay thế sau khi kết quả phiếu gốc đã được xác định.|Replacements are created only after the original receipt's result is known.
@@ -691,7 +691,7 @@ transfer_source_title|Chọn kệ nguồn|Choose source shelf
 transfer_use_destination|Dùng %1$s|Use %1$s
 uc_inbound|Nhập kho|Inbound
 uc_issue|Xuất kho|Issue
-uc_reconcile|Đối soát|Reconcile
+uc_reconcile|Kiểm kê|Stocktake
 uc_report|Báo cáo tồn|Stock report
 uc_return|Hoàn hàng|Return
 uc_shelves|Quản lý kệ|Shelf management

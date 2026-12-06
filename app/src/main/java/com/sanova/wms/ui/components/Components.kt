@@ -77,7 +77,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.annotation.DrawableRes
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -1032,8 +1031,7 @@ fun String?.filterValue(): String? = this?.takeIf { it != FILTER_ALL }
 @Composable
 fun allChip(fieldLabel: Int): String = stringResource(R.string.filter_chip_all, stringResource(fieldLabel))
 
-data class FilterField(val key: String, val icon: ImageVector, val label: String, val options: List<SelectorOption>, val fieldWidth: Dp = 192.dp,
-    @param:DrawableRes val image: Int? = null)
+data class FilterField(val key: String, val icon: ImageVector, val label: String, val options: List<SelectorOption>, val fieldWidth: Dp = 192.dp)
 
 /**
  * Bộ lọc dạng sheet (D03–D08): tiêu đề Bold 18 + nút đóng; mỗi dòng icon #637580 – nhãn R14 #637580 – ô chọn nền #F5F7F8
@@ -1061,8 +1059,7 @@ fun FilterSheet(
             Spacer(Modifier.height(Spacing.sm))
             fields.forEach { f ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    if (f.image != null) Image(painterResource(f.image), contentDescription = null, modifier = Modifier.size(20.dp), contentScale = ContentScale.Fit)
-                    else Icon(f.icon, contentDescription = null, tint = SanovaColors.Outline, modifier = Modifier.size(20.dp))
+                    Icon(f.icon, contentDescription = null, tint = SanovaColors.Outline, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(Spacing.md))
                     Text(f.label, style = MaterialTheme.typography.bodyMedium, color = SanovaColors.Outline, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(Spacing.sm))
@@ -1295,11 +1292,10 @@ fun ScentBoxIcon(productCode: String?, modifier: Modifier = Modifier, size: Dp =
     } else LineBoxIcon(productCode, modifier, size)
 }
 
-/** Icon kệ (thư mục Icon_New), dùng chung cho thẻ kệ/tầng, ô vị trí, vị trí nguồn, ô "Quản lý kệ" và bộ lọc. */
+/** Icon kệ dạng nét (mockup), dùng chung cho thẻ kệ/tầng, ô vị trí và vị trí nguồn; màu #173542 như chữ trên thẻ. */
 @Composable
-fun ShelfIcon(modifier: Modifier = Modifier, size: Dp = 28.dp) {
-    Image(painterResource(R.drawable.ic_shelf), contentDescription = null, modifier = modifier.size(size).clearAndSetSemantics { },
-        contentScale = ContentScale.Fit)
+fun ShelfIcon(modifier: Modifier = Modifier, size: Dp = 28.dp, tint: Color = SanovaColors.OnSurface) {
+    Icon(SanovaIcons.Shelf, contentDescription = null, tint = tint, modifier = modifier.size(size))
 }
 
 /** Hình vẽ box cũ: chỉ dùng cho sản phẩm không có ảnh riêng. */
@@ -1429,17 +1425,10 @@ typealias LazyListContent = androidx.compose.foundation.lazy.LazyListScope.() ->
 
 /** Ô chức năng trang chủ (M002/M010): 104 dp, icon teal 24 ở góc trên trái, tiêu đề Bold 16. */
 @Composable
-fun TileButton(title: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, badge: String? = null,
-    @DrawableRes image: Int? = null) {
+fun TileButton(title: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, badge: String? = null) {
     SanovaCard(modifier.heightIn(min = 104.dp), onClick = onClick, contentPadding = PaddingValues(Spacing.lg)) {
-        if (image != null) {
-            // Ảnh 28 dp + khoảng 6 dp = cùng chiều cao với icon 24 dp + 10 dp, để tiêu đề các ô vẫn thẳng hàng.
-            Image(painterResource(image), contentDescription = null, modifier = Modifier.size(28.dp), contentScale = ContentScale.Fit)
-            Spacer(Modifier.size(6.dp))
-        } else {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.size(10.dp))
-        }
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.size(10.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
         if (badge != null) Text(badge, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

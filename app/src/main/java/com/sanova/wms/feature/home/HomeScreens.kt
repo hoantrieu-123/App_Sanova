@@ -199,7 +199,7 @@ fun HomeScreen(nav: NavController, active: SessionState.Active, vm: HomeViewMode
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         TileButton(stringResource(R.string.uc_reconcile), SanovaIcons.Reconcile, { nav.navigate(Routes.RECON) }, Modifier.weight(1f))
-                        TileButton(stringResource(R.string.uc_shelves), SanovaIcons.Shelf, { nav.navigate(Routes.SHELVES) }, Modifier.weight(1f), image = R.drawable.ic_shelf)
+                        TileButton(stringResource(R.string.uc_shelves), SanovaIcons.Shelf, { nav.navigate(Routes.SHELVES) }, Modifier.weight(1f))
                     }
                 }
                 item {

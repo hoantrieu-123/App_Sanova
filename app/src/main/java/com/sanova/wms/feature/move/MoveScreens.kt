@@ -413,7 +413,7 @@ fun BoxSelectScreen(nav: NavController, vm: MoveViewModel = hiltViewModel()) {
                 pool.mapNotNull { it.box.shelvedDate }.distinct().sortedDescending().map { SelectorOption(it, Fmt.date(it)) }),
         )
         val withLocation = if (isTransfer && !choosingSource) emptyList() else listOf(
-            FilterField("shelf", SanovaIcons.Box, stringResource(R.string.field_shelf), image = R.drawable.ic_shelf, options =
+            FilterField("shelf", SanovaIcons.Shelf, stringResource(R.string.field_shelf), options =
                 locations.map { it.shelfCode }.distinct().sorted().map { SelectorOption(it, it) }, fieldWidth = 125.dp),
             FilterField("tier", SanovaIcons.History, stringResource(R.string.field_tier),
                 locations.map { it.tierName }.distinct().sorted().map { SelectorOption(it, it) }, fieldWidth = 90.dp),

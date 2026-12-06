@@ -328,7 +328,7 @@ fun ShelvesScreen(nav: NavController, vm: ShelfViewModel = hiltViewModel()) {
 private fun ShelfCard(title: String, line1: String, line2: String?, full: Boolean = false, onClick: () -> Unit) {
     SanovaCard(onClick = onClick, contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.md, top = Spacing.lg, bottom = Spacing.lg)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ShelfIcon(Modifier.align(Alignment.Top), size = 32.dp)
+            ShelfIcon(Modifier.align(Alignment.Top), size = 24.dp)
             Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = SanovaColors.OnSurface)
